@@ -24,6 +24,7 @@ jobs:
       - run: npm test
       - run: node tests/worker.mjs
       - run: npx playwright install chromium --no-shell
+      - run: node tests/layout.mjs
       - run: node tests/smoke.mjs
         env:
           PYTHON: python

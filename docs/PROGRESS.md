@@ -1,4 +1,7 @@
 # Development log
+## Popup and Atlas after 0.4.0
+The development popup groups the exploration slider and separates public searches from local refresh. On the synthetic 400 × 600 layout the first recommendation starts at 296 px, previously 390 px. Text-only mode skips thumbnail requests. Settings saves exploration and filters together. Watchlist filtering runs locally and shows 20 items at a time. The Atlas has community anchors, collision settling, deduplicated edges, hover details, zoom controls and a reset. Local checks passed for 13 Node tests, TypeScript, Biome and an intercepted headless browser exercise at three widths. Synthetic screenshots in the README represent the development branch.
+
 ## Ranking, catalogue depth and repeat imports
 Vectorized the greedy ranking constraints and delayed explanations until selection. See EVALUATION.md for timings and parity. Manual community discovery now checks up to three pages per query when earlier results contain too few fresh IDs. The existing per-run request and time budgets remain in force. A synthetic exhausted catalogue found 18 fresh IDs on page three and reused cached pages to find the final two on the next pass.
 

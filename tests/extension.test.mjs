@@ -175,3 +175,89 @@ test("standalone search stays local until a new explicit submission", async () =
 	assert.equal(d.querySelector("article"), null);
 	w.close();
 });
+test("preferences save together and text-only cards never create thumbnail requests", async () => {
+	const w = popup();
+	const d = w.document;
+	const state = {
+		settings: {
+			exploration: 70,
+			languages: "en",
+			shorts: false,
+			suppress: "",
+			thumbnails: false,
+		},
+		stats: { events: 1 },
+		feed: [{ id: "abcdefghijk", creator: "Artist", title: "A sketch" }],
+		interests: [],
+		languages: {},
+		saved: [],
+		blocks: [],
+		remaining: 8,
+	};
+	const changes = [];
+	w.fetch = async (url, options) => {
+		if (url.endsWith("/session")) return Response.json({ token: "test" });
+		if (url.endsWith("/settings")) changes.push(JSON.parse(options.body));
+		if (url.endsWith("/refresh")) return Response.json({ added: 0 });
+		return Response.json(state);
+	};
+	w.eval(read("popup.js"));
+	await tick();
+	assert.equal(d.querySelector("article img"), null);
+	const click = (name) =>
+		[...d.querySelectorAll("button")]
+			.find((b) => b.textContent === name)
+			.click();
+	click("Refresh");
+	await tick();
+	assert.match(d.body.textContent, /30 days/);
+	assert.equal(d.querySelector("details").open, true);
+	click("Settings");
+	d.querySelector("input[type=text]").value = "es";
+	const range = d.querySelector("input[type=range]");
+	range.value = "45";
+	range.dispatchEvent(new w.Event("change"));
+	await tick();
+	assert.equal(changes.length, 0);
+	click("Save preferences");
+	await tick();
+	assert.deepEqual(changes, [
+		{ ...state.settings, exploration: 45, languages: "es" },
+	]);
+	w.close();
+});
+test("Watchlist filters locally and limits initial rendering", async () => {
+	const w = popup();
+	const d = w.document;
+	const calls = [];
+	const state = {
+		settings: { exploration: 70, thumbnails: false },
+		stats: { events: 0 },
+		feed: [],
+		interests: [],
+		saved: Array.from({ length: 24 }, (_, i) => ({
+			id: String(i).padStart(11, "0"),
+			title: `Work ${i}`,
+			creator: i === 23 ? "Artist" : "Studio",
+		})),
+	};
+	w.fetch = async (url) => {
+		calls.push(url.split("/").pop());
+		return Response.json(url.endsWith("/session") ? { token: "test" } : state);
+	};
+	w.eval(read("popup.js"));
+	await tick();
+	d.querySelectorAll("nav button")[2].click();
+	assert.equal(d.querySelectorAll("article").length, 20);
+	[...d.querySelectorAll("button")]
+		.find((b) => b.textContent === "Show 20 more")
+		.click();
+	assert.equal(d.querySelectorAll("article").length, 24);
+	const filter = d.querySelector("input[type=search]");
+	filter.value = "artist";
+	filter.dispatchEvent(new w.Event("input"));
+	assert.equal(d.querySelectorAll("article").length, 1);
+	assert.match(d.querySelector("article").textContent, /Work 23/);
+	assert.deepEqual(calls, ["session", "state"]);
+	w.close();
+});

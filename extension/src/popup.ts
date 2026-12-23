@@ -40,6 +40,7 @@ type State = {
 	settings: {
 		exploration: number;
 		shorts: boolean;
+		thumbnails?: boolean;
 		languages: string;
 		suppress: string;
 	};
@@ -57,6 +58,9 @@ const tabs = document.querySelectorAll<HTMLButtonElement>("nav button");
 let page = location.search === "?import" ? "Settings" : "Discover";
 let state: State;
 let busy = false;
+let exhausted = false;
+let savedQuery = "";
+let savedLimit = 20;
 function element<K extends keyof HTMLElementTagNameMap>(
 	tag: K,
 	text = "",
@@ -117,6 +121,7 @@ function action(v: Video, kind: string, expected?: string) {
 }
 function card(v: Video) {
 	const item = element("article");
+	item.setAttribute("aria-label", v.title);
 	const a = element("a", "", "video");
 	a.href = `https://www.youtube.com/watch?v=${v.id}`;
 	a.target = "_blank";
@@ -124,10 +129,9 @@ function card(v: Video) {
 	const img = element("img");
 	img.alt = "";
 	img.width = 128;
-	img.height = 76;
+	img.height = 72;
 	img.loading = "lazy";
 	img.referrerPolicy = "no-referrer";
-	img.src = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
 	const label = element("div", v.title);
 	label.append(
 		element(
@@ -141,13 +145,25 @@ function card(v: Video) {
 					: ""),
 		),
 	);
-	a.append(img, label);
+	if (state.settings.thumbnails !== false) {
+		const cover = element(
+			"span",
+			v.creator.trim().slice(0, 1).toUpperCase(),
+			"cover",
+		);
+		cover.setAttribute("aria-hidden", "true");
+		img.onerror = () => img.remove();
+		img.src = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
+		cover.append(img);
+		a.append(cover);
+	} else a.classList.add("text-only");
+	a.append(label);
 	const row = element("div", "", "row");
 	const saved = state.saved.some((s) => s.id === v.id);
 	const menu = element("select");
 	menu.ariaLabel = "Other feedback";
 	for (const [key, name] of [
-		["", "•••"],
+		["", "More"],
 		["more", "More like this"],
 		["less", "Less like this"],
 		["watched", "Watched"],
@@ -155,12 +171,13 @@ function card(v: Video) {
 		["undo", "Undo"],
 	])
 		menu.add(new Option(name, key));
-	menu.style.width = "52px";
+	menu.style.width = "78px";
 	menu.onchange = () => {
 		if (menu.value) action(v, menu.value);
+		menu.selectedIndex = 0;
 	};
 	row.append(
-		button("Worth it", () => action(v, "worth")),
+		button("Worth it", () => action(v, "worth"), "primary"),
 		button("Not for me", () => action(v, "reject")),
 		button(saved ? "Remove" : "Save", () =>
 			action(v, saved ? "remove" : "save"),
@@ -185,11 +202,10 @@ function card(v: Video) {
 	item.append(row);
 	return item;
 }
-function slider() {
+function slider(defer = false) {
 	const name = element("label", "Exploration");
 	const value = element("strong", `${state.settings.exploration}%`);
-	const row = element("div", "", "row");
-	row.append(name, value);
+
 	const input = element("input");
 	input.type = "range";
 	input.id = "intensity";
@@ -198,15 +214,19 @@ function slider() {
 	input.oninput = () => {
 		value.textContent = `${input.value}%`;
 	};
-	input.onchange = () =>
-		run(async () => {
-			await call("settings", {
-				...state.settings,
-				exploration: Number(input.value),
+	if (!defer)
+		input.onchange = () =>
+			run(async () => {
+				await call("settings", {
+					...state.settings,
+					exploration: Number(input.value),
+				});
+				return "Applies to your next refresh.";
 			});
-			return "Applies to your next refresh.";
-		});
-	main.append(row, input);
+	const scale = element("div", "", "scale");
+	scale.append(name, input, value);
+	main.append(scale);
+	return input;
 }
 function importer() {
 	const section = element("section");
@@ -282,7 +302,7 @@ function link(label: string, url: string) {
 	a.rel = "noreferrer";
 	return a;
 }
-function youtube() {
+function youtube(target: HTMLElement = main) {
 	const panel = element("details", "", "youtube");
 	panel.append(element("summary", "Search YouTube"));
 	const standalone = location.search === "?youtube";
@@ -385,11 +405,14 @@ function youtube() {
 		}
 	};
 	panel.append(form, results);
-	main.append(panel);
+	target.append(panel);
 }
 function discovery() {
-	if (state.gateway) youtube();
+	const tools = element("div", "", "sources");
+	main.append(tools);
+	if (state.gateway) youtube(tools);
 	const details = element("details");
+	details.open = exhausted && state.remaining > 0;
 	details.append(element("summary", "Find more videos online"));
 	const topic = element("input");
 	topic.type = "text";
@@ -466,11 +489,12 @@ function discovery() {
 						issues: string[];
 						related: string[];
 					}>("discover", { topic: topic.value.trim(), graph: graph.checked });
+					exhausted = !r.added;
 					if (r.local)
-						return "Used available local videos first. No online requests sent.";
+						return `Used ${r.added} local picks. No online requests sent.`;
 					const notes = [
 						r.added
-							? `${r.added} picks from your expanded catalogue`
+							? `${r.added} picks · ${r.found} new catalogue entries`
 							: "No fresh matches. Kept the previous selection.",
 					];
 					if (r.issues.length)
@@ -489,7 +513,14 @@ function discovery() {
 		submit,
 		element("small", `  ${state.remaining} online lookups left today (UTC)`),
 	);
-	main.append(details);
+	tools.append(details);
+	for (const child of tools.querySelectorAll("details")) {
+		child.ontoggle = () => {
+			if (!child.open) return;
+			for (const other of tools.querySelectorAll("details"))
+				if (other !== child) other.open = false;
+		};
+	}
 }
 function settings() {
 	main.append(
@@ -519,7 +550,7 @@ function settings() {
 				`${stats.first.slice(0, 10)} – ${stats.last?.slice(0, 10)} · ${stats.repeated} repeated videos · Top creator ${Math.round(stats.top_creator_share * 100)}% of views`,
 			),
 		);
-	const reports = element("section");
+	const reports = element("section", "", "report");
 	const output = element("p");
 	output.setAttribute("role", "status");
 	const percent = (x: number) => `${Math.round(x * 1000) / 10}%`;
@@ -590,9 +621,18 @@ function settings() {
 		void run(async () => {
 			if (file.size > 3900000)
 				throw Error("Choose a catalogue smaller than 3.9 MB.");
-			const rows = JSON.parse(await file.text());
-			await call("catalogue", rows);
-			return "Catalogue imported. Refresh Discover to use it.";
+			let rows: unknown;
+			try {
+				rows = JSON.parse(await file.text());
+			} catch {
+				throw Error("Choose a valid JSON list of videos.");
+			}
+			if (!Array.isArray(rows) || !rows.length || rows.length > 5000)
+				throw Error("Choose a list of 1–5,000 videos.");
+			const { added } = await call<{ added: number }>("catalogue", rows);
+			if (!added) return "All these videos are already in your catalogue.";
+			exhausted = false;
+			return `Added ${added} of ${rows.length} videos. Refresh Discover to use them.`;
 		});
 	};
 	catalogue.append(
@@ -610,14 +650,27 @@ function settings() {
 			`${state.sample} of ${state.total} distinct usable history titles modelled · ${state.catalogue} catalogue entries`,
 		),
 	);
-	slider();
+	main.append(element("h2", "Discovery preferences"));
+	const intensity = slider(true);
 	const s = state.settings;
 	const shorts = element("input");
 	shorts.type = "checkbox";
 	shorts.checked = s.shorts;
 	const check = element("label", "Include short videos ");
 	check.append(shorts);
-	main.append(check);
+	const thumbnails = element("input");
+	thumbnails.type = "checkbox";
+	thumbnails.checked = s.thumbnails !== false;
+	const pictures = element("label");
+	pictures.append(thumbnails, " Load thumbnails from YouTube");
+	main.append(
+		check,
+		pictures,
+		element(
+			"small",
+			"Turn off thumbnails to browse local picks without contacting YouTube.",
+		),
+	);
 	function field(name: string, value: string) {
 		const label = element("label", name);
 		const input = element("input");
@@ -637,6 +690,8 @@ function settings() {
 					await call("settings", {
 						...s,
 						shorts: shorts.checked,
+						thumbnails: thumbnails.checked,
+						exploration: Number(intensity.value),
 						languages: languages.value,
 						suppress: suppress.value,
 					});
@@ -668,7 +723,7 @@ function settings() {
 		element("h2", "Local data"),
 		element(
 			"p",
-			`Sift 0.4.0 · Community search available on request. YouTube Data API gateway ${state.gateway ? "configured" : "disconnected"}. Thumbnails load from YouTube.`,
+			`Sift 0.4.0 · Community search available on request. YouTube Data API gateway ${state.gateway ? "configured" : "disconnected"}.`,
 		),
 		button("Rebuild", () =>
 			run(async () => {
@@ -701,6 +756,9 @@ function settings() {
 					void run(async () => {
 						await call("delete");
 						page = "Discover";
+						exhausted = false;
+						savedQuery = "";
+						savedLimit = 20;
 						return "Local data deleted";
 					});
 			},
@@ -708,6 +766,83 @@ function settings() {
 		),
 	);
 	main.append(controls);
+}
+function watchlist() {
+	const head = element("div", "", "row");
+	head.append(
+		element("h1", "Watchlist"),
+		element("small", `${state.saved.length} saved`),
+	);
+	main.append(head);
+	if (!state.saved.length) {
+		savedQuery = "";
+		savedLimit = 20;
+		const empty = element("section", "", "hero");
+		empty.append(
+			element("h2", "Your next watch starts here"),
+			element(
+				"p",
+				"Save a discovery to keep it here. Your list stays on this computer.",
+			),
+			button("Browse discoveries", () => tabs[0].click(), "primary"),
+		);
+		main.append(empty);
+		return;
+	}
+	const filter = element("input");
+	filter.type = "search";
+	filter.ariaLabel = "Filter saved videos";
+	filter.placeholder = "Search titles or creators";
+	filter.value = savedQuery;
+	const count = element("small", "", "count");
+	count.role = "status";
+	const list = element("div");
+	const more = button("Show 20 more", () => {
+		savedLimit += 20;
+		draw();
+	});
+	function draw() {
+		const query = savedQuery.trim().toLowerCase();
+		const matches = state.saved.filter(
+			(v) =>
+				!query ||
+				v.title.toLowerCase().includes(query) ||
+				v.creator.toLowerCase().includes(query),
+		);
+		const visible = matches.slice(0, savedLimit);
+		list.replaceChildren(...visible.map(card));
+		count.textContent = matches.length
+			? `Showing ${visible.length} of ${matches.length}`
+			: "No matches. Try a different title or creator.";
+		more.hidden = matches.length <= visible.length;
+	}
+	filter.oninput = () => {
+		savedQuery = filter.value;
+		savedLimit = 20;
+		draw();
+	};
+	const check = element("details");
+	check.append(
+		element("summary", "Check availability"),
+		element(
+			"p",
+			"Send up to 10 saved video IDs to YouTube to check embed availability. Results last seven days.",
+		),
+		button("Check now", () =>
+			run(async () => {
+				const result = await call<{ checked: number; issues?: string[] }>(
+					"check",
+				);
+				return result.issues?.length
+					? "YouTube unavailable. Saved videos kept."
+					: result.checked
+						? `${result.checked} checked`
+						: "No more checks due.";
+			}),
+		),
+	);
+	main.append(filter, check, count, list, more);
+	draw();
 }
 function render() {
 	main.replaceChildren();
@@ -717,32 +852,7 @@ function render() {
 		main.append(element("h1", "Interest Atlas"), atlas(state.interests));
 		return;
 	}
-	if (page === "Watchlist") {
-		main.append(element("h1", "Watchlist"));
-		if (state.saved.length)
-			main.append(
-				element(
-					"small",
-					"Send up to 10 saved video IDs to YouTube to check embed availability. Results last seven days.",
-				),
-				button("Check availability", () =>
-					run(async () => {
-						const result = await call<{ checked: number; issues?: string[] }>(
-							"check",
-						);
-						return result.issues?.length
-							? "YouTube unavailable. Saved videos kept."
-							: result.checked
-								? `${result.checked} checked`
-								: "No more checks due.";
-					}),
-				),
-				...state.saved.map(card),
-			);
-		if (!state.saved.length)
-			main.append(element("p", "Save a discovery to keep it here."));
-		return;
-	}
+	if (page === "Watchlist") return watchlist();
 	if (location.search === "?youtube" && state.gateway) {
 		document.querySelector("nav")?.setAttribute("hidden", "");
 		document.title = "Search YouTube · Sift";
@@ -756,13 +866,14 @@ function render() {
 		() =>
 			run(async () => {
 				const r = await call<{ added: number }>("refresh");
+				exhausted = !r.added;
 				return r.added
-					? `${r.added} discoveries`
-					: "No fresh matches. Your previous selection is still here.";
+					? `${r.added} ${r.added === 1 ? "discovery" : "discoveries"}`
+					: "No new local matches. Recent picks rest for 30 days.";
 			}),
 		"primary",
 	);
-	if (!state.stats.events && !state.feed.length) {
+	if (!state.stats.events && !state.feed.length && !state.catalogue) {
 		const hero = element("div", "", "hero");
 		hero.append(
 			element("h1", "Less noise. Better discoveries."),
@@ -781,9 +892,38 @@ function render() {
 	row.append(element("h1", "Your selection"), refresh);
 	main.append(row);
 	slider();
+	if (exhausted || !state.feed.length) {
+		const help = element("section", "", "refill");
+		help.append(
+			element(
+				"h2",
+				state.feed.length ? "Keep exploring" : "Ready for a new selection?",
+			),
+			element(
+				"p",
+				state.remaining
+					? "Find public links below to expand your local picks, or add your own catalogue. YouTube search stays separate."
+					: "Add a catalogue or adjust your filters. Public link searches reset at midnight UTC.",
+			),
+			button("Catalogue and filters", () => {
+				page = "Settings";
+				render();
+				document
+					.querySelector<HTMLElement>(
+						'[aria-label="Independent video catalogue"]',
+					)
+					?.focus();
+			}),
+		);
+		main.append(help);
+	}
 	discovery();
 	main.append(
-		element("small", `${state.feed.length} picks · Local catalogue`),
+		element(
+			"small",
+			`${state.feed.length} ${state.feed.length === 1 ? "pick" : "picks"} · Local catalogue`,
+			"count",
+		),
 		...state.feed.map(card),
 	);
 }

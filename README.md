@@ -5,7 +5,9 @@ Sift is a local-first YouTube discovery experiment for Windows. It learns separa
 
 [Preview instructions](docs/INSTALLATION.md) · [Developer setup](docs/DEVELOPER_SETUP.md) · [Progress](docs/PROGRESS.md) · [Roadmap](docs/ROADMAP.md)
 
-<img src="docs/welcome.png" alt="Sift starter collection and Takeout import" width="320"> <img src="docs/atlas.png" alt="Atlas of a synthetic profile" width="320">
+<img src="docs/discover-dev.png" alt="Discover showing two synthetic video recommendations" width="320"> <img src="docs/atlas-dev.png" alt="Interest Atlas with synthetic topics and zoom controls" width="320">
+
+These are synthetic examples from the development branch. The [0.4.0 prerelease](https://github.com/Balalanca/sift/releases/tag/v0.4.0-preview) predates Watchlist filtering, the text-only option, separate search tabs and the revised Atlas.
 
 ## What works locally
 
