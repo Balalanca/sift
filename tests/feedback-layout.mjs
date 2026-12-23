@@ -31,7 +31,7 @@ try {
 	assert.equal(await page.locator("#sift-feedback").count(), 1);
 	assert.equal(
 		await page.locator("#sift-feedback").getAttribute("data-sift-version"),
-		"0.9.6",
+		"0.9.7",
 	);
 	assert.equal(
 		await bar

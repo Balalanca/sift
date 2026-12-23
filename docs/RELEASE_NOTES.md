@@ -1,7 +1,8 @@
-# Sift 0.9.6 • Windows x64 unsigned preview
+# Sift 0.9.7 • Windows x64 unsigned preview
 
 This build pairs a local Windows engine with the matching unpacked browser extension. Choose the installer for on-demand launch or the portable ZIP for manual launch. The extension-only ZIP requires the matching engine. Reload the extension and refresh existing YouTube tabs after upgrading.
 
+* With an older or sparse history, Discover offers to import recent history or try 75% exploration. Pick for me places the navigation above the video so it stays within easy reach.
 * After your first import, choose automatic refills or a local catalogue. Checks of channels you watch regularly require a separate opt-in. The offline screen links to setup help.
 * Settings > Feed filters lets you ask for a topic or channel less often or rarely. These local preferences make room for other picks without changing your ratings. They can yield when choices run low and do not affect 100% exploration.
 * Home and low exploration can recognize a familiar subject from a known creator when the viewer watched that creator cover the same subject on multiple days. Rejected videos cannot establish that pattern even if renamed.

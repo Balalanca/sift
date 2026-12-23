@@ -1,6 +1,6 @@
 # Roadmap
 
-## 0.9.6 distribution
+## 0.9.7 distribution
 
 Use the [Windows installation guide](INSTALLATION.md) for the unsigned Chrome and Edge package. Keep store submissions separate until each assigned ID is bound to the engine and native host, published privacy disclosures match the approved listing and the matching signed Windows installer has passed an upgrade test. Check fresh-profile onboarding with both the local catalogue and the optional refill.
 

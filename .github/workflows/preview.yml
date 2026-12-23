@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['extension/public/manifest.json', 'packaging/windows/**', '.github/workflows/preview.yml']
-    tags: ['v0.9.6-preview']
+    tags: ['v0.9.7-preview']
 permissions:
   contents: read
 jobs:
@@ -44,14 +44,14 @@ jobs:
           name: sift-windows-preview
           if-no-files-found: error
           path: |
-            artifacts/Sift-0.9.6-Setup.exe
-            artifacts/Sift-0.9.6.zip
-            artifacts/Sift-0.9.6-extension.zip
+            artifacts/Sift-0.9.7-Setup.exe
+            artifacts/Sift-0.9.7.zip
+            artifacts/Sift-0.9.7-extension.zip
             artifacts/SHA256SUMS.txt
             artifacts/RELEASE_NOTES.md
             artifacts/INSTALLATION.md
   prerelease:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.9.6-preview'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.9.7-preview'
     needs: preview
     runs-on: ubuntu-latest
     permissions:
@@ -67,5 +67,5 @@ jobs:
         run: |
           sha256sum --strict -c SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Sift 0.9.6 Windows preview (unsigned)" --notes-file RELEASE_NOTES.md \
-            Sift-0.9.6-Setup.exe Sift-0.9.6.zip Sift-0.9.6-extension.zip SHA256SUMS.txt INSTALLATION.md RELEASE_NOTES.md
+            --title "Sift 0.9.7 Windows preview (unsigned)" --notes-file RELEASE_NOTES.md \
+            Sift-0.9.7-Setup.exe Sift-0.9.7.zip Sift-0.9.7-extension.zip SHA256SUMS.txt INSTALLATION.md RELEASE_NOTES.md

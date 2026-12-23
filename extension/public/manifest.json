@@ -1,5 +1,5 @@
 {
-"manifest_version":3,"name":"Sift","version":"0.9.6","description":"Less noise. Better discoveries.",
+"manifest_version":3,"name":"Sift","version":"0.9.7","description":"Less noise. Better discoveries.",
 "key":"MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmGDmQogeoGSQ1fsal/jNyIH1OMGoJ/3JyMbyautXQ6ZL3oM/vG1ynhPuis74HqP14Nm87RZwlAs6oT4VCXehc8P177AGGldlbUwAqsL+AdeHrdgYc9xo7Wqj9WbNjkZJkRlmBRLfbIpJtoCQDYK2Euya1149wU43V4RVvEsXKDKUlkpXbkdLhKDydC6YFAxCrirbThTles8JLpKEpjCnEuWAccDOCJTd4XYfgsYYT+YbJnK8f8KngTreIBOoMtW+KG7QRP4OIxZGjAJfTVcWTneKhnHizbEphjC5GArbFttI1DntuAYK4yzT+IKaULiLArn5yE3bj+W8YFShwt1OUwIDAQAB",
 "icons":{"128":"sift.png"},
 "action":{"default_icon":"sift.png","default_popup":"popup.html"},

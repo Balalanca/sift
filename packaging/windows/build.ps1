@@ -9,11 +9,11 @@ if ($LASTEXITCODE) {throw 'Extension build failed'}
 if ($LASTEXITCODE) {throw 'Encoder verification failed'}
 if (-not $ReuseEngine) {
  # Avoid reusing a stale module archive across incremental builds.
- $work = "artifacts/v096/build-$([guid]::NewGuid())"
- .venv/Scripts/python -m PyInstaller --name Sift --windowed --onedir --paths backend --specpath artifacts --workpath $work --distpath artifacts/v096/dist --add-data "../backend/sift/starter.csv:sift" --collect-submodules ijson.backends --collect-binaries onnxruntime --exclude-module huggingface_hub --exclude-module pytest --exclude-module mypy --log-level WARN packaging/windows/launch.py
+ $work = "artifacts/v097/build-$([guid]::NewGuid())"
+ .venv/Scripts/python -m PyInstaller --name Sift --windowed --onedir --paths backend --specpath artifacts --workpath $work --distpath artifacts/v097/dist --add-data "../backend/sift/starter.csv:sift" --collect-submodules ijson.backends --collect-binaries onnxruntime --exclude-module huggingface_hub --exclude-module pytest --exclude-module mypy --log-level WARN packaging/windows/launch.py
  if ($LASTEXITCODE) {throw 'Windows build failed'}
 }
-$destination = "artifacts/v096/dist/Sift"
+$destination = "artifacts/v097/dist/Sift"
 if (-not (Test-Path "$destination/Sift.exe")) {throw 'Missing engine'}
 .venv/Scripts/python packaging/windows/check_engine.py "$destination/Sift.exe"
 if ($LASTEXITCODE) {throw 'Engine source check failed'}
@@ -30,9 +30,9 @@ Copy-Item docs/INSTALLATION.md "$destination/START-HERE.txt" -Force
 if ($LASTEXITCODE) {throw 'Notice collection failed'}
 .venv/Scripts/python packaging/windows/manifest.py
 if ($LASTEXITCODE) {throw 'Uninstall manifest failed'}
-.venv/Scripts/python -m zipfile -c artifacts/Sift-0.9.6.zip $destination
+.venv/Scripts/python -m zipfile -c artifacts/Sift-0.9.7.zip $destination
 if ($LASTEXITCODE) {throw 'Archive creation failed'}
-.venv/Scripts/python -m zipfile -t artifacts/Sift-0.9.6.zip
+.venv/Scripts/python -m zipfile -t artifacts/Sift-0.9.7.zip
 if ($LASTEXITCODE) {throw 'Archive verification failed'}
 $compiler="artifacts/tools/nsis-3.13/Bin/makensis.exe"
 if (Test-Path $compiler) {

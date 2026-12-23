@@ -296,11 +296,56 @@ try {
 	await page.getByRole("button", { name: "Refresh picks" }).click();
 	// This fixture has no recurring channels or recent repeat watches.
 	await page.getByText(/Previous selection kept/).waitFor();
+	await page.getByText("Bring your history up to date").waitFor();
+	await page.getByRole("button", { name: "Try 75% exploration" }).click();
+	await page.getByText("Updated for 75% exploration.").waitFor();
+	assert.equal(await page.locator("#intensity").inputValue(), "75");
+	assert.ok((await page.locator(".picks article").count()) > 0);
+	// The tiny original pool can be exhausted by the 75% page. Add an
+	// independent second set so a strict 100% page never has to reuse IDs.
+	const firstMix = new Set(
+		await cards.evaluateAll((links) => links.map((a) => a.href)),
+	);
+	await page.getByText("Settings", { exact: true }).click();
+	await page.getByText("Import & data", { exact: true }).click();
+	const second = [
+		"Tuning a mountain bike",
+		"Building a backyard observatory",
+		"Embroidery for beginners",
+		"Inside a modern locomotive",
+		"How to repair a vintage camera",
+		"Wild mushroom photography",
+		"The lost cities of the Andes",
+		"An introduction to typography",
+		"Meteor shower time lapse",
+		"The history of the printed book",
+		"Hiking in the Alps",
+		"Factory automation explained",
+		"Why bridges sway",
+		"Japanese garden lanterns",
+		"How a microscope works",
+	].map((title, i) => ({
+		title,
+		id: "example01" + String(i).padStart(2, "0"),
+		creator: "Second studio " + i,
+		language: "en",
+	}));
+	await page.getByLabel("Independent video catalogue").setInputFiles({
+		name: "second.json",
+		mimeType: "application/json",
+		buffer: Buffer.from(JSON.stringify(second)),
+	});
+	await page.getByText(/Added 15 of 15/).waitFor();
+	await page.getByRole("button", { name: "Discover", exact: true }).click();
 	await page.locator("#intensity").press("End");
 	await page.getByText("Updated for 100% exploration.").waitFor();
 	assert.equal(await page.locator("article img").count(), 0);
 	const fresh = await cards.first().getAttribute("href");
-	assert.ok(fresh.includes("example00"));
+	assert.ok(fresh.includes("example0"));
+	for (const url of await cards.evaluateAll((links) =>
+		links.map((a) => a.href),
+	))
+		assert.ok(!firstMix.has(url));
 	// Reopen the same synthetic catalogue after a full engine restart.
 	// Only the child created by this test is ever stopped.
 	await stopFixture();

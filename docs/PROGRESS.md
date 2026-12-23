@@ -1,4 +1,10 @@
 # Development log
+## 0.9.7 sparse histories
+
+The original 2022 synthetic history could not ground the default familiar mix after a live public refill. Discover now offers a recent import or an explicit move to 75% exploration. The same test on the packaged Edge build returned 11 picks after the change in 25.8 seconds total, without enabling recurring channel lookups. The count and duration depend on stock and hardware. Pick for me now places its navigation above the card.
+
+All 161 Python and 20 JavaScript tests passed. The source smoke test exercises the recovery action, adds fresh independent inventory for the second batch and checks no repeated URLs at 100%. The initial test pool alone could not supply both pages. Synthetic selection p95 was 16.9 ms over 2,020 pages. Worker, layout, feedback, Atlas stress, preview, local package hashes and isolated upgrade and removal checks passed.
+
 ## 0.9.6 installation and first feed
 
 New profiles with an imported history and no independent videos can choose an automatic public refill or import a local list. The recurring-channel checkbox starts off. The popup checks for inventory before requesting its first batch, stops waiting on changes in another window and offers setup help when the engine is unavailable. The installation guide covers the shared Chrome and Edge profile, checksums and troubleshooting.

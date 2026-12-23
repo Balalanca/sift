@@ -9,7 +9,7 @@ function mark(path: string, size = 18, view = 24) {
 	svg.append(line);
 	return svg;
 }
-const feedbackVersion = "0.9.6";
+const feedbackVersion = "0.9.7";
 function mount() {
 	const old = document.querySelector("#sift-feedback");
 	const id = new URL(location.href).searchParams.get("v");

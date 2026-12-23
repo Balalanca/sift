@@ -404,7 +404,7 @@ function slider(defer = false, target = main) {
 		const actual =
 			pct === state.settings.exploration &&
 			visible.length &&
-			visible.every((v) => v.reason);
+			visible.every((v) => v.reason && v.source !== "starter");
 		if (pct === 0) mix.textContent = "Only channels you watch";
 		else if (pct < 100 && actual) {
 			const angles = visible.filter((v) =>
@@ -1628,9 +1628,51 @@ function render() {
 		row.append(refresh);
 		main.append(row);
 	}
-	slider();
+	const exploration = slider();
 	if (personal && state.has_inventory === false) firstFeed();
-	else if (personal && !state.feed.length)
+	else if (
+		personal &&
+		state.has_inventory &&
+		(starter || !state.feed.length) &&
+		state.settings.exploration <= 50
+	) {
+		const panel = element("section", "", "refill");
+		const old =
+			state.stats.last &&
+			Date.parse(state.stats.last) < Date.now() - 45 * 86400000;
+		panel.append(
+			element(
+				"h2",
+				old ? "Bring your history up to date" : "Find your first match",
+			),
+			element(
+				"p",
+				old
+					? "Your latest watch is over 45 days old. Import recent history for familiar picks, or try new subjects and channels."
+					: "Familiar picks need recent repeat watches or positive ratings. Try new subjects and channels while your catalogue grows.",
+			),
+			button(
+				"Try 75% exploration",
+				() => {
+					exploration.value = "75";
+					exploration.dispatchEvent(new Event("input"));
+					exploration.dispatchEvent(new Event("change"));
+				},
+				"primary",
+			),
+			button("Import recent history", () => {
+				page = "Settings";
+				render();
+				main.querySelector("details.private-tools")?.setAttribute("open", "");
+				main
+					.querySelector<HTMLElement>(
+						'[aria-label="Watch history JSON or Takeout ZIP"]',
+					)
+					?.focus();
+			}),
+		);
+		main.append(panel);
+	} else if (personal && !state.feed.length)
 		main.append(
 			element(
 				"small",
@@ -1785,7 +1827,7 @@ function showPicks() {
 		controls.append(prev, pos, next);
 		const choice = byId.get(deck[cursor]);
 		if (choice) {
-			feature.append(card(choice), controls);
+			feature.append(controls, card(choice));
 			feature.onkeydown = (e) => {
 				if (
 					e.target instanceof HTMLSelectElement ||

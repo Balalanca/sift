@@ -3,16 +3,16 @@ RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
-Name "Sift 0.9.6 Preview"
+Name "Sift 0.9.7 Preview"
 !ifdef SIFT_TEST_DIR
 OutFile "${SIFT_TEST_DIR}\sandbox.exe"
 !else
-OutFile "..\..\artifacts\Sift-0.9.6-Setup.exe"
+OutFile "..\..\artifacts\Sift-0.9.7-Setup.exe"
 !endif
 InstallDir "$LOCALAPPDATA\Programs\Sift"
 SetCompressor zlib
 BrandingText "Sift • Less noise. Better discoveries."
-!define SRC "..\..\artifacts\v096\dist\Sift"
+!define SRC "..\..\artifacts\v097\dist\Sift"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sift"
 !define EDGEHOST "Software\Microsoft\Edge\NativeMessagingHosts\app.sift.engine"
 !define CHROMEHOST "Software\Google\Chrome\NativeMessagingHosts\app.sift.engine"
@@ -39,7 +39,7 @@ Section "Sift and unpacked extension" Core
  WriteRegStr HKCU "${CHROMEHOST}" "" "$INSTDIR\native.json"
  CreateShortcut "$SMPROGRAMS\Sift.lnk" "$INSTDIR\Sift.exe"
  WriteRegStr HKCU "${APPKEY}" "DisplayName" "Sift Preview"
- WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.9.6"
+ WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.9.7"
  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\Sift.exe"
  WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  ReadRegStr $0 HKCU "${RUNKEY}" "Sift"
@@ -92,7 +92,7 @@ Section "Uninstall"
  DeleteRegKey HKCU "${CHROMEHOST}"
  Delete "$SMPROGRAMS\Sift.lnk"
 !endif
- !include "..\..\artifacts\v096\uninstall-files.nsh"
+ !include "..\..\artifacts\v097\uninstall-files.nsh"
  Delete "$INSTDIR\Uninstall.exe"
  RMDir "$INSTDIR"
 SectionEnd

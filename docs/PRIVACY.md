@@ -4,7 +4,7 @@ Chrome and Edge share one local Windows profile. Anyone using the same Windows a
 
 The Windows installer registers a native host for Sift. Opening Sift or sending feedback can start the local engine. The extension uses native messaging to launch it and communicates with it on this device.
 
-Preview 0.9.6 · Sift is an independent project. Its optional Search YouTube feature uses YouTube API Services. Using this feature binds you to the [YouTube Terms of Service](https://www.youtube.com/t/terms). See the [Google Privacy Policy](https://policies.google.com/privacy).
+Preview 0.9.7 · Sift is an independent project. Its optional Search YouTube feature uses YouTube API Services. Using this feature binds you to the [YouTube Terms of Service](https://www.youtube.com/t/terms). See the [Google Privacy Policy](https://policies.google.com/privacy).
 
 ## On this computer
 

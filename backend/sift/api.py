@@ -99,7 +99,7 @@ def create_app(path: Path) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.9.6"}
+        return {"status": "ok", "version": "0.9.7"}
 
     @app.post("/session")
     def session():
@@ -193,7 +193,7 @@ def create_app(path: Path) -> FastAPI:
                 linked_channels=db.execute(
                     "SELECT count(distinct channel) FROM creator_links JOIN videos ON video=videos.id"
                 ).fetchone()[0],
-                engine_version="0.9.6",
+                engine_version="0.9.7",
                 saved=[
                     dict(r)
                     for r in db.execute(

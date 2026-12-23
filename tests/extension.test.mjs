@@ -250,7 +250,7 @@ test("preferences save together and text-only cards never create thumbnail reque
 		remaining: 8,
 	};
 	let reloads = 0;
-	state.engine_version = "0.9.6";
+	state.engine_version = "0.9.7";
 	w.chrome = {
 		runtime: {
 			getManifest: () => ({ version: "0.7.0" }),

@@ -1075,7 +1075,7 @@ option {
 	border-radius: 11px;
 }
 .spotlight > .row {
-	margin-top: 12px;
+	margin-bottom: 12px;
 }
 .spotlight > .row strong {
 	font-size: 12px;
