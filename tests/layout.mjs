@@ -78,6 +78,7 @@ try {
 		total: 38,
 		sample: 38,
 	};
+	let localRefills = 0;
 	let refills = 0;
 	await page.route("**/*", (route) => {
 		const u = new URL(route.request().url());
@@ -90,6 +91,10 @@ try {
 			return route.fulfill({ path: `extension/dist${u.pathname}` });
 		if (u.hostname === "127.0.0.1" && u.pathname === "/session")
 			return route.fulfill({ json: { token: "fixture" } });
+		if (u.hostname === "127.0.0.1" && u.pathname === "/refresh") {
+			localRefills++;
+			return route.fulfill({ json: { added: 0 } });
+		}
 		if (u.hostname === "127.0.0.1" && u.pathname === "/discover") {
 			assert.deepEqual(route.request().postDataJSON(), { personal: true });
 			refills++;
@@ -233,9 +238,10 @@ try {
 	state.saved = [state.feed[0]];
 	await page.setViewportSize({ width: 320, height: 600 });
 	await page.reload();
-	await refresh.waitFor();
-	assert.ok(await refresh.isDisabled());
-	assert.ok(await page.getByText("Local only", { exact: true }).isEnabled());
+	await page.getByRole("button", { name: "Refresh locally" }).click();
+	await page.getByText(/Previous selection kept/).waitFor();
+	assert.equal(localRefills, 1);
+	assert.equal(await page.locator("article").count(), 2);
 	assert.equal(refills, 1);
 	for (const tab of ["Discover", "Watchlist", "Settings"]) {
 		await page.locator("nav").getByText(tab).click();

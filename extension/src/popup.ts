@@ -1032,6 +1032,33 @@ function watchlist() {
 }
 let retryAt = 0;
 function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
+	if (!state.remaining) {
+		const reset = new Date();
+		reset.setUTCHours(24, 0, 0, 0);
+		const when = reset.toLocaleTimeString("en", {
+			hour: "numeric",
+			minute: "2-digit",
+		});
+		local.textContent = "Refresh locally";
+		local.title =
+			"Rank unseen videos from this device without a network request";
+		row.append(local);
+		const status = element(
+			"small",
+			`Community refills resume at ${when} local time. YouTube search has a separate limit.`,
+		);
+		main.append(row, status);
+		// Keep a long-lived tab accurate without waking the engine on a timer.
+		const update = () => {
+			if (!row.isConnected) return;
+			if (Date.now() >= reset.getTime()) {
+				status.textContent = "Community refills may be available again.";
+				status.append(button("Check availability", init));
+			} else setTimeout(update, Math.min(60000, reset.getTime() - Date.now()));
+		};
+		update();
+		return;
+	}
 	const find = button(
 		"Refresh picks",
 		() =>
@@ -1095,14 +1122,11 @@ function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 	);
 	function countdown() {
 		const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
-		find.disabled = !state.remaining || seconds > 0;
-		status.textContent = !state.remaining
-			? "Online limit reached. Resets at midnight UTC."
-			: seconds
-				? `Ready in ${seconds}s`
-				: `${state.remaining} online ${state.remaining === 1 ? "refill" : "refills"} left today (UTC)`;
-		if (seconds && state.remaining && find.isConnected)
-			setTimeout(countdown, 1000);
+		find.disabled = seconds > 0;
+		status.textContent = seconds
+			? `Ready in ${seconds}s`
+			: `${state.remaining} online ${state.remaining === 1 ? "refill" : "refills"} left today (UTC)`;
+		if (seconds && find.isConnected) setTimeout(countdown, 1000);
 	}
 	countdown();
 }
@@ -1172,7 +1196,7 @@ function render() {
 				exhausted = !r.added;
 				return r.added
 					? `${r.added} ${r.added === 1 ? "discovery" : "discoveries"}`
-					: "No unseen local picks. Recent picks rest for 30 days.";
+					: "No unseen local picks fit this mix. Previous selection kept. Picks rest for 30 days. Try another mix or add a catalogue.";
 			}),
 		"primary",
 	);
@@ -1201,7 +1225,7 @@ function render() {
 		main.append(row);
 	}
 	slider();
-	if (personal && !starter && state.feed.length < 15)
+	if (personal && (!starter || !state.feed.length) && state.feed.length < 15)
 		main.append(
 			element(
 				"small",

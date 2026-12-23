@@ -1,4 +1,9 @@
 # Development log
+## 0.6 installed verification
+The Windows build from public snapshot 2c70263 passed both hosted workflows. A local disposable upgrade and removal verified 1,561 file hashes and preserved an unrelated file. The packaged synthetic Chromium workflow passed. On one Windows 11 machine the automatic launch probe reached health in 937 ms and exited 120.2 seconds after its last request. The installed Edge walkthrough verified automatic startup without a launcher window, Full view, four sections and Atlas rebuilding. Startup remained enabled and the profile hash matched immediately after installation.
+
+The walkthrough found that the primary refresh button looked unusable when community lookups ran out. At that limit the primary action now refreshes locally, states the reset time and keeps the previous selection on an empty result. The layout fixture checks that this path uses no online lookup.
+
 ## 0.6 integrated preview
 The installer registers one native host for Edge and Chrome, restricted to the pinned Sift ID. The extension wakes it on explicit interaction. The automatic engine checks for two minutes of inactivity and waits for active requests. Manual and portable operation remain available. Full view opens the current section. Atlas now weights distinct videos by recency, shows activity states and supports zoom, custom labels and restoration.
 
