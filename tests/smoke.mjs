@@ -76,13 +76,18 @@ try {
 		.locator("input[type=file]")
 		.setInputFiles("fixtures/synthetic/views.json");
 	const cards = page.locator("article a");
+	const examples = page.getByText(/^Starter collection ·/);
+	await examples.waitFor({ timeout: 60000 });
+	await examples.click();
 	await cards.first().waitFor({ timeout: 60000 });
 	const first = await cards.first().getAttribute("href");
 	assert.equal(await cards.count(), 15);
 	await page.getByText("Save", { exact: true }).first().click();
+	await examples.click();
 	await page.getByText("Remove", { exact: true }).waitFor();
 	const reload = performance.now();
 	await page.reload();
+	await examples.click();
 	await cards.first().waitFor();
 	console.log(
 		"reload to visible cards ms",
@@ -193,6 +198,7 @@ try {
 		{ timeout: 15000, polling: 300 },
 	);
 	await page.reload();
+	await examples.click();
 	await cards.first().waitFor();
 	await page.getByText("Settings", { exact: true }).click();
 	await page.getByText("Recent feedback").click();

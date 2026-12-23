@@ -13,6 +13,7 @@ These examples use synthetic data. The [0.5.0 prerelease](https://github.com/Bal
 
 * Import JSON watch history or a supported Takeout ZIP. Repeat imports merge events.
 * Explore an Atlas of related interests and their monthly activity. Save, rate, undo or block directly from the popup. The YouTube integration uses explicit feedback only.
+* In 0.5.1, **Find matches** scores public video links against your history locally. Only shortlisted public IDs go to YouTube for metadata checks. These IDs can suggest interests. **Refresh local** uses unseen catalogue entries without network discovery.
 * Rank the starter collection, import independent JSON catalogues or choose **Find more videos online** to search community submissions. It uses public links and verifies creator metadata with YouTube.
 * **Search YouTube** runs only when you submit a public topic after reviewing the [privacy policy](extension/public/privacy.html). The preview supports three new searches per installation and ten shared per Pacific day. Results appear in YouTube order and stay outside local ranking.
 * Suggest topics offline with WordNet. Review recent feedback, run a private chronological replay and export or delete the local profile. No browser history permissions. No accounts. Thumbnail requests go directly to YouTube.

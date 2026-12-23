@@ -78,6 +78,8 @@ def rebuild(
     titles = {}
     periods: dict[str, dict[str, int]] = {}
     for vid, title, stamp in rows:
+        if any(len(part) > 35 and "_" in part for part in title.split()):
+            continue
         if not any(c.isalnum() for c in title):
             continue
         titles[vid] = title

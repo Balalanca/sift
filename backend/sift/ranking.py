@@ -149,6 +149,8 @@ def refresh(db: sqlite3.Connection) -> int:
     exp = settings(db).exploration
     signals = {"worth": 0.12, "more": 0.35, "less": -0.35, "save": 0.05}
     pool = available(db)
+    if topics and any(c["source"] != "starter" for c in pool):
+        pool = [c for c in pool if c["source"] != "starter"]
     if not pool:
         return 0
     feedback = [

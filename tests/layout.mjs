@@ -68,6 +68,8 @@ try {
 			return route.fulfill({ path: `extension/dist${u.pathname}` });
 		if (u.hostname === "127.0.0.1" && u.pathname === "/session")
 			return route.fulfill({ json: { token: "fixture" } });
+		if (u.hostname === "127.0.0.1" && u.pathname === "/rebuild")
+			return route.fulfill({ json: {} });
 		if (u.hostname === "127.0.0.1" && u.pathname === "/state")
 			return route.fulfill({ json: state });
 		return route.abort();
@@ -130,6 +132,63 @@ try {
 			);
 		}
 	}
+	state.interests = Array.from({ length: 128 }, (_, i) => ({
+		...state.interests[i % 12],
+		label: `Topic ${i}`,
+		strength: 128 - i,
+		links: [(i + 1) % 128],
+		state: "Established",
+	}));
+	await page.reload();
+	await page.locator("nav").getByText("Atlas").click();
+	const cells = page.locator(".map circle");
+	await cells.first().waitFor({ timeout: 5000 });
+	assert.equal(await cells.count(), 12);
+	await page.getByRole("button", { name: "Next", exact: true }).click();
+	assert.equal(await cells.first().getAttribute("aria-label"), "Topic 12");
+	await page.getByLabel("Focus an interest").selectOption("jump-127");
+	assert.equal(await cells.count(), 8);
+	assert.equal(
+		await page
+			.locator('.map circle[aria-pressed="true"]')
+			.getAttribute("aria-label"),
+		"Topic 127",
+	);
+	await page.getByRole("button", { name: "Previous", exact: true }).click();
+	assert.equal(await cells.count(), 12);
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.screenshot({ path: "artifacts/layout-Wide.png" });
+	state.feed = [
+		{
+			...state.feed[0],
+			source: "community",
+			title: "This video has many views",
+			reason: "Connects maps and pottery • New creator",
+		},
+		{
+			...state.feed[1],
+			source: "community",
+			title: "Making pottery",
+			reason: "Connects clay and jazz • New creator",
+		},
+	];
+	state.interests[0].label = "pottery · clay";
+	state.interests[0].support = 10;
+	await page.reload();
+	await page.locator("article").first().waitFor();
+	assert.match(
+		await page.locator("article").first().textContent(),
+		/Matches your interests in pottery/,
+	);
+	assert.doesNotMatch(
+		await page.locator("article").last().textContent(),
+		/pottery|maps/,
+	);
+	await page.locator("nav").getByText("Atlas").click();
+	await page.getByRole("button", { name: "Reload", exact: true }).click();
+	await page
+		.getByText("Map rebuilt from local history.")
+		.waitFor({ timeout: 5000 });
 	assert.deepEqual(errors, []);
 	console.log(
 		"Four views fit at 320, 360 and 400 px. All network requests intercepted.",

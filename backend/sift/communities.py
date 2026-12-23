@@ -1,7 +1,6 @@
 """Derive overlapping neighbours and broader subject groups from personal prototypes."""
 
 import hashlib
-import re
 from collections import defaultdict
 from typing import Any
 
@@ -51,6 +50,7 @@ def decorate(topics: list[dict], neural: bool) -> list[dict]:
 
 def label_terms(features: Any, terms: Any, mask: Any, global_counts: Any) -> str:
     import numpy as np
+    from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
 
     sums = np.asarray(features[mask].sum(axis=0)).ravel()
     # Distinctive terms, downweighting shared series prefixes and common filler words.
@@ -59,6 +59,47 @@ def label_terms(features: Any, terms: Any, mask: Any, global_counts: Any) -> str
     words = [
         terms[i]
         for i in order[:40]
-        if scores[i] > 0 and len(terms[i]) > 1 and not re.fullmatch(r"[\d_]+", terms[i])
+        if scores[i] > 0
+        and 2 <= len(terms[i]) <= 24
+        and terms[i].isalpha()
+        and terms[i] not in ENGLISH_STOP_WORDS
+        and terms[i]
+        not in {
+            "official",
+            "video",
+            "youtube",
+            "shorts",
+            "www",
+            "https",
+            "com",
+            "feat",
+            "lyrics",
+            "full",
+            "live",
+            "music",
+            "new",
+            "watch",
+            "episode",
+            "avec",
+            "din",
+            "mai",
+            "pentru",
+            "este",
+            "care",
+            "the",
+            "and",
+            "und",
+            "der",
+            "die",
+            "das",
+            "des",
+            "les",
+            "que",
+            "una",
+            "del",
+            "por",
+            "las",
+            "los",
+        }
     ]
-    return " · ".join(words[:2]) or str(terms[order[0]])
+    return " · ".join(words[:2]) or "Other"

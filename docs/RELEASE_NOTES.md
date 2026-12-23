@@ -1,7 +1,9 @@
-# Sift 0.5.0 • Windows x64 preview
+# Sift 0.5.1 • Windows x64 preview
 
-The setup executable and portable ZIP each contain the full local engine, multilingual encoder, English topic graph and matching extension. Choose one. The small extension ZIP is for a browser using an existing 0.5.0 engine. Extract it before choosing Load unpacked.
+The setup executable and portable ZIP each contain the full local engine, multilingual encoder, English topic graph and matching extension. Choose one. The small extension ZIP is for a browser using an existing 0.5.1 engine. Extract it before choosing Load unpacked.
 
+* Find matches ranks a broad Hacker News video index locally before checking shortlisted IDs with YouTube. These IDs may indicate interests. Starter examples are separated from matches.
+* Atlas opens on the strongest 12 interests. Browse pages, jump to any interest or reload the map from local history.
 * Search YouTube on demand with a public topic. The free preview shares ten new searches per Pacific day, up to three per installation. Results stay separate from the local model. See the [privacy policy](https://github.com/Balalanca/sift/blob/main/extension/public/privacy.html) and [YouTube terms](https://www.youtube.com/t/terms).
 * Draft a topic locally, edit it and search in a separate tab. Community searches can check older pages after exhausting recent results.
 * Filter Watchlist by title or creator. Save all preferences together and turn off thumbnail requests for text-only local cards.

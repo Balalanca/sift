@@ -154,12 +154,84 @@ function glass(svg: SVGSVGElement) {
 }
 
 export function atlas(topics: Topic[]) {
+	const size = 12;
+	if (topics.length <= size) return drawMap(topics);
+	const root = document.createElement("section");
+	const controls = document.createElement("div");
+	controls.className = "atlas-pages row";
+	const previous = document.createElement("button"),
+		next = document.createElement("button");
+	previous.textContent = "Previous";
+	next.textContent = "Next";
+	const count = document.createElement("strong");
+	count.role = "status";
+	controls.append(previous, count, next);
+	const viewport = document.createElement("div");
+	root.append(controls, viewport);
+	const score = (t: Topic) =>
+		t.strength *
+		(t.state === "Provisional" ? 0.25 : t.state === "Dormant" ? 0.65 : 1) *
+		(t.label === "Other" ? 0.05 : 1);
+	const order = topics
+		.map((_, i) => i)
+		.sort((a, b) => score(topics[b]) - score(topics[a]));
+	let start = 0;
+	function page(focus?: number) {
+		const ids = order.slice(start, start + size);
+		const subset = ids.map((i) => ({
+			...topics[i],
+			links: topics[i].links.map((j) => ids.indexOf(j)).filter((j) => j >= 0),
+		}));
+		const map = drawMap(subset);
+		const select = map.querySelector("select");
+		if (select) {
+			select.options[0].text = "Find any interest";
+			for (const i of order)
+				if (!ids.includes(i))
+					select.add(
+						new Option(`${topics[i].label} · ${topics[i].state}`, `jump-${i}`),
+					);
+			select.addEventListener(
+				"change",
+				(e) => {
+					if (!select.value.startsWith("jump-")) return;
+					e.stopImmediatePropagation();
+					const i = Number(select.value.slice(5));
+					start = Math.floor(order.indexOf(i) / size) * size;
+					page(i);
+				},
+				true,
+			);
+			if (focus !== undefined) {
+				select.value = String(ids.indexOf(focus));
+				select.dispatchEvent(new Event("change"));
+				select.focus();
+			}
+		}
+		count.textContent = `${start + 1}–${start + ids.length} of ${topics.length}`;
+		previous.disabled = start === 0;
+		next.disabled = start + size >= topics.length;
+		viewport.replaceChildren(map);
+	}
+	previous.onclick = () => {
+		start = Math.max(0, start - size);
+		page();
+	};
+	next.onclick = () => {
+		start += size;
+		page();
+	};
+	page();
+	return root;
+}
+
+function drawMap(topics: Topic[]) {
 	const box = document.createElement("div");
 	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 	svg.classList.add("map");
 	const info = document.createElement("p");
 	info.textContent =
-		"Select a cell for details. Drag to pan and scroll to zoom.";
+		"Select a cell for details. Drag to pan. Use + or − to zoom.";
 	const picker = document.createElement("select");
 	picker.ariaLabel = "Focus an interest";
 	picker.add(new Option("All interests · reset view", ""));
@@ -177,7 +249,7 @@ export function atlas(topics: Topic[]) {
 		...t,
 		x: 185 + Math.cos(i * 2.4) * 24 * Math.sqrt(i),
 		y: 158 + Math.sin(i * 2.4) * 24 * Math.sqrt(i),
-		r: Math.max(9, (Math.sqrt(t.strength) / scale) * 38),
+		r: Math.max(16, (Math.sqrt(t.strength) / scale) * 38),
 		group: t.community ?? i,
 	}));
 	const edges = new Set<number>();
@@ -295,8 +367,7 @@ export function atlas(topics: Topic[]) {
 	const tools = document.createElement("div");
 	tools.className = "map-tools";
 	const legend = document.createElement("small");
-	legend.textContent =
-		"Size shows strength · Colour groups interests · Dim cells are dormant";
+	legend.textContent = "Larger cells are stronger interests";
 	const control = (name: string, text: string, activate: () => void) => {
 		const button = document.createElement("button");
 		button.ariaLabel = name;
@@ -305,7 +376,7 @@ export function atlas(topics: Topic[]) {
 		tools.append(button);
 	};
 	control("Zoom out", "−", () => {
-		zoom = Math.min(8, zoom * 1.25);
+		zoom = Math.min(fit * 1.35, zoom * 1.25);
 		view();
 	});
 	control("Zoom in", "+", () => {
@@ -339,7 +410,7 @@ export function atlas(topics: Topic[]) {
 			const i = Number(picker.value);
 			x = nodes[i].x;
 			y = nodes[i].y;
-			zoom = 0.72;
+			zoom = Math.min(fit, 0.82);
 			focusTopic[i]();
 		}
 		view();
@@ -370,7 +441,7 @@ export function atlas(topics: Topic[]) {
 				zoom = Math.max(0.35, zoom * 0.8);
 				break;
 			case "-":
-				zoom = Math.min(8, zoom * 1.25);
+				zoom = Math.min(fit * 1.35, zoom * 1.25);
 				break;
 			default:
 				return;
@@ -379,8 +450,12 @@ export function atlas(topics: Topic[]) {
 		view();
 	};
 	svg.onwheel = (e) => {
+		if (!e.altKey) return;
 		e.preventDefault();
-		zoom = Math.max(0.35, Math.min(8, zoom * Math.exp(e.deltaY * 0.001)));
+		zoom = Math.max(
+			0.35,
+			Math.min(fit * 1.35, zoom * Math.exp(e.deltaY * 0.001)),
+		);
 		view();
 	};
 	svg.onpointerdown = (e) => {
@@ -388,8 +463,9 @@ export function atlas(topics: Topic[]) {
 	};
 	svg.onpointermove = (e) => {
 		if (svg.hasPointerCapture(e.pointerId)) {
-			x -= e.movementX * zoom;
-			y -= e.movementY * zoom;
+			const factor = (370 * zoom) / svg.getBoundingClientRect().width;
+			x -= e.movementX * factor;
+			y -= e.movementY * factor;
 			view();
 		}
 	};

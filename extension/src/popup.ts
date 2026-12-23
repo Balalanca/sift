@@ -128,6 +128,74 @@ function action(v: Video, kind: string, expected?: string) {
 			: () => action(v, "undo", kind),
 	);
 }
+// The model can produce a high similarity for an ambiguous title. Only
+// name a topic when the card itself provides supporting words.
+function evidence(v: Video) {
+	const words = new Set(v.title.toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? []);
+	const ignored = new Set([
+		"other",
+		"this",
+		"that",
+		"with",
+		"from",
+		"your",
+		"what",
+		"have",
+		"when",
+		"into",
+		"about",
+		"video",
+		"official",
+		"oficial",
+		"views",
+		"game",
+		"games",
+		"music",
+		"time",
+		"like",
+		"more",
+		"best",
+		"just",
+		"world",
+		"first",
+		"youtube",
+		"shorts",
+		"will",
+		"most",
+		"these",
+		"they",
+		"their",
+		"which",
+		"where",
+		"there",
+		"only",
+		"than",
+		"never",
+		"every",
+	]);
+	const hits = new Set<string>();
+	for (const t of state.interests ?? []) {
+		if (t.support < 2 || t.state === "Provisional") continue;
+		for (const term of t.label.toLowerCase().split(" · ")) {
+			if (term.length >= 4 && !ignored.has(term) && words.has(term))
+				hits.add(term);
+		}
+	}
+	return [...hits];
+}
+function why(v: Video) {
+	if (v.source === "starter") return "Starter collection";
+	if (!v.reason) return "Saved for later";
+	if (v.reason.startsWith("Related to your feedback")) return v.reason;
+	const matched = evidence(v);
+	const creator = v.reason.split(" • ")[1];
+	const text = matched.length
+		? `Matches your interests in ${matched.slice(0, 2).join(" and ")}`
+		: v.reason.startsWith("Explore")
+			? "Explore a new subject"
+			: "Suggested by title similarity";
+	return creator ? `${text} · ${creator}` : text;
+}
 function card(v: Video) {
 	const item = element("article");
 	item.setAttribute("aria-label", v.title);
@@ -193,7 +261,7 @@ function card(v: Video) {
 		),
 		menu,
 	);
-	item.append(a, element("p", v.reason || "Saved for later"));
+	item.append(a, element("p", why(v)));
 	if (v.status)
 		item.append(
 			element(
@@ -470,7 +538,7 @@ function discovery() {
 	main.append(tools);
 	if (state.gateway) youtube(tools);
 	const details = element("details");
-	details.open = exhausted && state.remaining > 0;
+	details.open = exhausted && !state.interests.length && state.remaining > 0;
 	details.append(element("summary", "Find more videos online"));
 	const topic = element("input");
 	topic.type = "text";
@@ -921,12 +989,76 @@ function watchlist() {
 	main.append(filter, check, count, list, more);
 	draw();
 }
+function personalized() {
+	const panel = element("section", "", "personal");
+	const starter = state.feed.every((v) => v.source === "starter");
+	const find = button(
+		"Find matches",
+		() =>
+			run(async () => {
+				const timer = setInterval(
+					() =>
+						call<{ stage: string }>("progress")
+							.then((p) => {
+								if (busy && p.stage !== "Idle") notice.textContent = p.stage;
+							})
+							.catch(() => {}),
+					1000,
+				);
+				try {
+					const result = await call<{
+						found: number;
+						added: number;
+						issues: string[];
+					}>("discover", { personal: true });
+					exhausted = !result.added;
+					return result.added
+						? `${result.added} picks · ${result.found} new videos verified`
+						: result.issues?.length
+							? "Could not verify links. Try again later."
+							: "No new matches. Try a topic in Search YouTube.";
+				} finally {
+					clearInterval(timer);
+				}
+			}),
+		"primary",
+	);
+	find.disabled = !state.remaining;
+	const row = element("div", "", "row");
+	row.append(
+		element(
+			"strong",
+			starter ? "Find your first matches" : "New personal picks",
+		),
+		find,
+	);
+	panel.append(
+		row,
+		element(
+			"small",
+			find.disabled
+				? "Online lookups reset at midnight UTC."
+				: "Matched locally. YouTube checks selected IDs, which may reveal interests.",
+		),
+	);
+	return panel;
+}
 function render() {
 	main.replaceChildren();
 	for (const b of tabs) b.ariaCurrent = String(b.textContent === page);
 	if (page === "Settings") return settings();
 	if (page === "Atlas") {
-		main.append(element("h1", "Interest Atlas"), atlas(state.interests));
+		const heading = element("div", "", "row");
+		heading.append(
+			element("h1", "Interest Atlas"),
+			button("Reload", () =>
+				run(async () => {
+					await call("rebuild");
+					return "Map rebuilt from local history.";
+				}),
+			),
+		);
+		main.append(heading, atlas(state.interests));
 		return;
 	}
 	if (page === "Watchlist") return watchlist();
@@ -946,7 +1078,7 @@ function render() {
 				exhausted = !r.added;
 				return r.added
 					? `${r.added} ${r.added === 1 ? "discovery" : "discoveries"}`
-					: "No new local matches. Recent picks rest for 30 days.";
+					: "No unseen local picks. Recent picks rest for 30 days.";
 			}),
 		"primary",
 	);
@@ -966,10 +1098,17 @@ function render() {
 		return;
 	}
 	const row = element("div", "", "row");
-	row.append(element("h1", "Your selection"), refresh);
+	const personal = state.stats.events > 0 && state.interests.length > 0;
+	const starter = personal && state.feed.every((v) => v.source === "starter");
+	row.append(element("h1", personal ? "For you" : "Your selection"), refresh);
+	if (personal) {
+		refresh.textContent = "Refresh local";
+		refresh.title = "Rank unseen videos already in your catalogue";
+	}
 	main.append(row);
 	slider();
-	if (exhausted || !state.feed.length) {
+	if (personal && (starter || exhausted)) main.append(personalized());
+	if (!personal && (exhausted || !state.feed.length)) {
 		const help = element("section", "", "refill");
 		help.append(
 			element(
@@ -995,13 +1134,33 @@ function render() {
 		main.append(help);
 	}
 	discovery();
+	if (starter && state.feed.length) {
+		const sample = element("details");
+		sample.append(
+			element("summary", `Starter collection · ${state.feed.length} examples`),
+			...state.feed.map(card),
+		);
+		main.append(sample);
+		return;
+	}
+	if (personal && !exhausted && !starter) main.append(personalized());
 	main.append(
 		element(
 			"small",
 			`${state.feed.length} ${state.feed.length === 1 ? "pick" : "picks"} · Local catalogue`,
 			"count",
 		),
-		...state.feed.map(card),
+		...state.feed
+			.map((v) => ({
+				v,
+				priority: v.reason?.startsWith("Related to your feedback")
+					? 2
+					: v.source === "community" && evidence(v).length
+						? 1
+						: 0,
+			}))
+			.sort((a, b) => b.priority - a.priority)
+			.map(({ v }) => card(v)),
 	);
 }
 for (const tab of tabs)

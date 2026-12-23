@@ -81,7 +81,7 @@ def create_app(path: Path) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.5.0"}
+        return {"status": "ok", "version": "0.5.1"}
 
     @app.post("/session")
     def session():
@@ -232,7 +232,11 @@ def create_app(path: Path) -> FastAPI:
             raise HTTPException(409, "An import or online lookup is running.")
         try:
             with database(path) as db:
-                if len({v["creator"].strip().casefold() for v in available(db)}) >= 15:
+                if (
+                    not search.personal
+                    and len({v["creator"].strip().casefold() for v in available(db)})
+                    >= 15
+                ):
                     db.execute("BEGIN IMMEDIATE")
                     return {"added": refresh(db), "local": True}
                 try:

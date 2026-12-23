@@ -187,3 +187,64 @@ def test_catalogue_expansion_after_exhaustion(tmp_path):
             == 2
         )
         assert pages == [0, 1, 2]
+
+
+def test_personal_shortlist_keeps_history_off_network(tmp_path, monkeypatch):
+    from sift import model
+
+    sent = []
+
+    def serve(request):
+        sent.append(str(request.url))
+        if request.url.host == "hn.algolia.com":
+            return httpx.Response(
+                200,
+                json={
+                    "hits": [
+                        {
+                            "title": title,
+                            "url": "https://www.youtube.com/watch?v=" + vid,
+                            "objectID": str(i + 1),
+                        }
+                        for i, (vid, title) in enumerate(
+                            [
+                                ("aaaaaaaaaaa", "Antarctic expeditions"),
+                                ("bbbbbbbbbbb", "Pottery wheel techniques"),
+                            ]
+                        )
+                    ]
+                },
+            )
+        return httpx.Response(200, json={"author_name": "Example"})
+
+    monkeypatch.setattr(
+        model,
+        "load",
+        lambda db: {
+            "version": model.VERSION,
+            "interests": [
+                dict(label="pottery", support=12, strength=3, state="Established")
+            ],
+        },
+    )
+    with (
+        database(tmp_path / "personal.db") as db,
+        httpx.Client(transport=httpx.MockTransport(serve)) as client,
+    ):
+        db.execute(
+            "INSERT INTO videos VALUES('ccccccccccc','Private pottery lesson','Private Creator')"
+        )
+        result = discover(
+            db,
+            Search(personal=True, topic="Private", graph=True),
+            client,
+            lambda _: None,
+        )
+        assert result["found"] == 2
+        assert all(
+            "pottery" not in url.lower()
+            and "private" not in url.lower()
+            and "ccccccccccc" not in url
+            for url in sent
+        )
+        assert "bbbbbbbbbbb" in next(url for url in sent if "oembed" in url)

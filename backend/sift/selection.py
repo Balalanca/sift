@@ -38,6 +38,17 @@ def choose(
             if topics
             else np.zeros((len(pool), 1))
         )
+        # A coincidental match to one watch should not outrank a recurring interest.
+        if topics:
+            reliability = np.array(
+                [
+                    0.72
+                    if t["state"] == "Provisional" or t.get("label") == "Other"
+                    else 1.0
+                    for t in topics
+                ]
+            )
+            similarities *= reliability
         strongest = similarities.argmax(axis=1)
         best = similarities.max(axis=1)
         nearest = np.where(best >= (0.35 if neural else 0.12), strongest, -1)
@@ -122,7 +133,9 @@ def choose(
             scores = base - 0.34 * redundancy
             scores -= 0.15 * counts[nearest]
             scores -= 0.09 * families[family]
-            scores += 1.2 * (categories[category] < quota[category])
+            scores += (0.12 if topics else 1.2) * (
+                categories[category] < quota[category]
+            )
             scores[~eligible] = -np.inf
             j = int(scores.argmax())
             chosen.append((pool[j]["id"], explain(j)))

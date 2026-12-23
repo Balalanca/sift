@@ -3,11 +3,11 @@ RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
-Name "Sift 0.5.0 Preview"
+Name "Sift 0.5.1 Preview"
 !ifdef SIFT_TEST_DIR
 OutFile "${SIFT_TEST_DIR}\sandbox.exe"
 !else
-OutFile "..\..\artifacts\Sift-0.5.0-Setup.exe"
+OutFile "..\..\artifacts\Sift-0.5.1-Setup.exe"
 !endif
 InstallDir "$LOCALAPPDATA\Programs\Sift"
 SetCompressor zlib
@@ -35,7 +35,7 @@ Section "Sift and unpacked extension" Core
 !ifndef SIFT_TEST_DIR
  CreateShortcut "$SMPROGRAMS\Sift.lnk" "$INSTDIR\Sift.exe"
  WriteRegStr HKCU "${APPKEY}" "DisplayName" "Sift Preview"
- WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.5.0"
+ WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.5.1"
  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\Sift.exe"
  WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  ReadRegStr $0 HKCU "${RUNKEY}" "Sift"

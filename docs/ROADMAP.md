@@ -5,6 +5,8 @@ Use the numbered acceptance criteria in [the specification](PROJECT_SPECIFICATIO
 
 The [0.5.0 Windows preview](https://github.com/Balalanca/sift/releases/tag/v0.5.0-preview) adds offline search drafts, separate search tabs, deeper community retrieval, model validation, Watchlist filtering, thumbnail preferences and a revised Atlas. The packaged flow passed on a disposable Windows runner.
 
+0.5.1 separates starter examples and adds local matching against a broader community index. Measure how often verified matches help different profiles, especially outside English and technical subjects.
+
 **Remaining external acceptance work**
 
 1. Reload the installed unpacked extension after upgrading, verify the displayed version and follow [the private trial](COMPARISON.md). Check actual relevance, unfamiliar creators and repetition. Keep all personal history out of Git.

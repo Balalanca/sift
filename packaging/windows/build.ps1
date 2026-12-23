@@ -25,9 +25,9 @@ Copy-Item docs/INSTALLATION.md "$destination/START-HERE.txt" -Force
 if ($LASTEXITCODE) {throw 'Notice collection failed'}
 .venv/Scripts/python packaging/windows/manifest.py
 if ($LASTEXITCODE) {throw 'Uninstall manifest failed'}
-.venv/Scripts/python -m zipfile -c artifacts/Sift-0.5.0.zip $destination
+.venv/Scripts/python -m zipfile -c artifacts/Sift-0.5.1.zip $destination
 if ($LASTEXITCODE) {throw 'Archive creation failed'}
-.venv/Scripts/python -m zipfile -t artifacts/Sift-0.5.0.zip
+.venv/Scripts/python -m zipfile -t artifacts/Sift-0.5.1.zip
 if ($LASTEXITCODE) {throw 'Archive verification failed'}
 $compiler="artifacts/tools/nsis-3.13/Bin/makensis.exe"
 if (Test-Path $compiler) {

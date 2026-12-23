@@ -1,4 +1,9 @@
 # Development log
+## 0.5.1 personalised discovery and Atlas
+The starter set was too small to support personalised retrieval. Discover now separates those examples from fresh matches. Find matches requests fixed public index pages, scores titles against recurring interests and watch titles locally, and discloses that the selected public IDs go to YouTube for creator checks. This is separate from the quota-limited search gateway. Community coverage and relevance still need individual evaluation.
+
+Atlas pages show up to twelve cells, ordered by adjusted strength. Jump to any interest, reset the camera or reload from local history. Added a 128-interest navigation check and a mock provider test for query privacy. The popup gives direct matches priority over looser community suggestions and names only recurring terms that appear in the video title. Regression tests cover unsupported explanations and the Reload control. All 28 Python tests, 14 Node tests, lint, type checks, three popup widths and an isolated packaged Chromium smoke test passed.
+
 ## Published 0.5.0
 The [unsigned Windows preview](https://github.com/Balalanca/sift/releases/tag/v0.5.0-preview) at public commit 0787bc9 passed [source checks](https://github.com/Balalanca/sift/actions/runs/51221330942) and [Windows packaging and verification](https://github.com/Balalanca/sift/actions/runs/51221331057). GitHub lists six assets including SHA256SUMS.txt. An isolated headless check with 3, 48 and 160 synthetic interests measured zero overlapping cell pairs at each size. Reduced motion suppressed map animations and resetting cleared focus in all three cases.
 

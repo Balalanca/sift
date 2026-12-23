@@ -18,6 +18,7 @@ from .takeout import ID, video_id
 
 WIKI = "https://en.wikipedia.org/w/api.php"
 DATA = "https://www.wikidata.org/w/api.php"
+POPULAR = "https://hn.algolia.com/api/v1/search"
 HN = "https://hn.algolia.com/api/v1/search_by_date"
 OEMBED = "https://www.youtube.com/oembed"
 HEADERS = {
@@ -29,6 +30,7 @@ MAX_RUNS = 8
 class Search(BaseModel):
     topic: str = Field(default="", max_length=64, pattern=r"^[\p{L}\p{M}\p{N} .,'-]*$")
     graph: bool = False
+    personal: bool = False
 
 
 class Public:
@@ -40,10 +42,11 @@ class Public:
         self.hits = 0
         self.pending: list[tuple[str, str, int]] = []
         self.start = time.monotonic()
+        self.budget = 24
         self.disabled: set[str] = set()
 
     def read(self, url: str, /, **params: Any) -> dict:
-        if url not in (WIKI, DATA, HN, OEMBED):
+        if url not in (WIKI, DATA, HN, POPULAR, OEMBED):
             raise ValueError("Unsupported provider")
         key = sha256(str(httpx.URL(url, params=params)).encode()).hexdigest()
         now = int(time.time())
@@ -56,7 +59,7 @@ class Public:
         if (
             url in self.disabled
             or self.calls >= 24
-            or time.monotonic() - self.start > 24
+            or time.monotonic() - self.start > self.budget
         ):
             return {}
         self.calls += 1
@@ -66,7 +69,7 @@ class Public:
                 url,
                 params=params,
                 headers=HEADERS,
-                timeout=4,
+                timeout=12 if url == POPULAR else 6,
                 follow_redirects=False,
             ) as response:
                 if url == OEMBED and response.status_code in (400, 401, 404):
@@ -81,7 +84,11 @@ class Public:
                 if not isinstance(payload, dict) or payload.get("error"):
                     raise ValueError("Unexpected response")
                 self.pending.append(
-                    (key, json.dumps(payload), now + (86400 if url == HN else 604800))
+                    (
+                        key,
+                        json.dumps(payload),
+                        now + (86400 if url in (HN, POPULAR) else 604800),
+                    )
                 )
                 return payload
         except (httpx.HTTPError, ValueError, RecursionError):
@@ -90,10 +97,12 @@ class Public:
                     WIKI: "Wikipedia",
                     DATA: "Wikidata",
                     HN: "HN index",
+                    POPULAR: "HN index",
                     OEMBED: "YouTube metadata",
                 }[url]
             )
-            self.disabled.add(url)
+            if url != POPULAR:
+                self.disabled.add(url)
             return {}
 
     def persist(self) -> None:
@@ -198,7 +207,7 @@ def parse_stories(items: object) -> list[tuple[str, str, str]]:
     result: list[tuple[str, str, str]] = []
     if not isinstance(items, list):
         return result
-    for item in items[:60]:
+    for item in items[:1000]:
         if not isinstance(item, dict):
             continue
         url = item.get("url")
@@ -242,6 +251,89 @@ def reserve(db: sqlite3.Connection) -> None:
     db.commit()
 
 
+def shortlist(
+    public: Public, seen: set[str], progress: Callable[[str], None]
+) -> list[tuple[str, str, str]]:
+    """Only fixed public queries leave the device. Match titles in memory."""
+    import numpy as np
+    from sklearn.feature_extraction.text import TfidfVectorizer
+
+    from .encoder import embed
+    from .model import NEURAL, adapted, load
+
+    data = load(public.db)
+    topics = [
+        t
+        for t in adapted(public.db, data)
+        if t["support"] >= 2 and t["state"] != "Provisional" and t["label"] != "Other"
+    ]
+    if not topics:
+        return []
+    topics.sort(key=lambda t: -t["strength"])
+    topics = topics[:36]
+    index: dict[str, tuple[str, str, str]] = {}
+    progress("Reading public video titles")
+    for term in ("", "music", "game", "film", "science", "art"):
+        params = dict(
+            query="youtube.com/watch " + term,
+            tags="story",
+            hitsPerPage=350,
+            attributesToRetrieve="title,url,objectID",
+            attributesToHighlight="",
+            typoTolerance="false",
+        )
+        if not term:
+            params["restrictSearchableAttributes"] = "url"
+        for item in parse_stories(public.read(POPULAR, **params).get("hits")):
+            if item[0] not in seen:
+                index.setdefault(item[0], item)
+    entries = list(index.values())
+    if not entries:
+        return []
+    progress(f"Matching {len(entries):,} titles locally")
+    texts = [e[1] for e in entries]
+    history = [
+        r[0]
+        for r in public.db.execute(
+            "SELECT title FROM videos WHERE title!='' ORDER BY rowid DESC LIMIT 3000"
+        )
+    ]
+    labels = [t["label"] for t in topics]
+    tf = TfidfVectorizer(
+        stop_words="english", ngram_range=(1, 2), max_features=48000, sublinear_tf=True
+    )
+    matrix = tf.fit_transform(texts + labels + history)
+    n = len(entries)
+    lexical = (matrix[:n] @ matrix[n : n + len(labels)].T).toarray()
+    overlap = (
+        (matrix[:n] @ matrix[n + len(labels) :].T).max(axis=1).toarray().ravel()
+        if history
+        else np.zeros(n)
+    )
+    # Reserve some semantic candidates even without a literal term match.
+    order = np.argsort(-(overlap + lexical.max(axis=1)), kind="stable")
+    ids = np.concatenate([order[:320], order[320 :: max(1, (n - 320) // 96)][:96]])
+    scores = lexical[ids]
+    if data["version"] == NEURAL:
+        vectors = embed([texts[i] for i in ids])
+        scores = (
+            vectors @ np.asarray([t["center"] for t in topics], dtype=np.float32).T
+            + 0.18 * scores
+        )
+    weights = np.asarray([t["strength"] for t in topics])
+    scores += 0.12 * weights[None, :] / max(0.01, weights.max())
+    best = scores.argmax(axis=1)
+    rank = scores.max(axis=1) + 0.26 * overlap[ids]
+    counts = np.zeros(len(topics))
+    result = []
+    for _ in range(min(32, len(ids))):
+        j = int(np.argmax(rank - 0.09 * counts[best]))
+        counts[best[j]] += 1
+        result.append(entries[ids[j]])
+        rank[j] = -np.inf
+    return result
+
+
 def discover(
     db: sqlite3.Connection,
     request: Search,
@@ -251,9 +343,13 @@ def discover(
 ) -> dict:
     rng = rng or random.SystemRandom()
     public = Public(client, db)
-    topic = " ".join(request.topic.split())
+    topic = "" if request.personal else " ".join(request.topic.split())
     progress("Looking for related subjects")
-    terms = (graph_terms(public, topic) or expand(topic)) if request.graph else []
+    terms = (
+        (graph_terms(public, topic) or expand(topic))
+        if request.graph and not request.personal
+        else []
+    )
     progress("Checking public video links")
     seen = {
         row[0]
@@ -269,11 +365,18 @@ def discover(
         pools.append(stories(public, query, seen))
     # Sample a historical period independently of the local profile.
     epoch = int(time.time() // 86400 - rng.randint(1, 3650)) * 86400
-    pools.append(stories(public, "", seen, epoch))
-    if not any(pools):
+    if request.personal:
+        public.budget = 85
+        pools.append(shortlist(public, seen, progress))
+        public.start = time.monotonic()
+        public.budget = 65
+    else:
+        pools.append(stories(public, "", seen, epoch))
+    if not request.personal and not any(pools):
         pools.append(stories(public, "", seen))
-    for pool in pools:
-        rng.shuffle(pool)
+    if not request.personal:
+        for pool in pools:
+            rng.shuffle(pool)
     found: list[tuple[str, str, str, str]] = []
     for group in zip_longest(*pools):
         for entry in group:
@@ -282,6 +385,8 @@ def discover(
             vid, title, story = entry
             seen.add(vid)
             progress(f"Validating links · {len(found)} found")
+            if public.calls >= 24:
+                break
             info = metadata(public, vid)
             creator = info.get("author_name")
             if isinstance(creator, str) and creator.strip() and len(creator) <= 160:
