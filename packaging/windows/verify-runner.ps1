@@ -11,11 +11,22 @@ function Get-SiftStartup {
     [Microsoft.Win32.Registry]::GetValue($runKey, 'Sift', $null)
 }
 if ((Test-Path $env:SIFT_BUNDLE) -or (Get-SiftStartup)) {throw 'Expected a clean profile.'}
+function Test-SiftRegistration([bool]$installed) {
+    foreach ($vendor in 'Microsoft\Edge','Google\Chrome') {
+        $key="HKEY_CURRENT_USER\Software\$vendor\NativeMessagingHosts\app.sift.engine"
+        $path=[Microsoft.Win32.Registry]::GetValue($key, '', $null)
+        if ($installed) {
+            if ($path -ne (Join-Path $env:SIFT_BUNDLE 'native.json')) {throw 'Unexpected native host registration'}
+            if (-not (Test-Path -LiteralPath $path)) {throw 'Missing native host manifest'}
+        } elseif ($path) {throw 'Native host registration survived uninstall'}
+    }
+}
 function Install-SiftPreview {
-    $setup = Start-Process -FilePath 'artifacts/Sift-0.5.4-Setup.exe' -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
+    $setup = Start-Process -FilePath 'artifacts/Sift-0.6.0-Setup.exe' -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
     if ($setup.ExitCode -ne 0) {throw 'Setup failed'}
     if (-not (Test-Path "$env:SIFT_BUNDLE/Sift.exe")) {throw 'Missing launcher'}
-    $expected = '"' + (Join-Path $env:SIFT_BUNDLE 'Sift.exe') + '"'
+    Test-SiftRegistration $true
+    $expected = '"' + (Join-Path $env:SIFT_BUNDLE 'Sift.exe') + '" --auto'
     if ((Get-SiftStartup) -ne $expected) {throw 'Incorrect startup registration'}
 }
 Install-SiftPreview
@@ -34,3 +45,5 @@ if ($remove.ExitCode -ne 0 -or (Get-SiftStartup)) {throw 'Uninstall failed'}
 if (Test-Path "$env:SIFT_BUNDLE/Uninstall.exe") {throw 'Uninstaller did not remove itself'}
 if (Test-Path "$env:SIFT_BUNDLE/Sift.exe") {throw 'Launcher still installed'}
 if (-not (Test-Path -LiteralPath $probe)) {throw 'Uninstaller removed unrelated files'}
+
+Test-SiftRegistration $false

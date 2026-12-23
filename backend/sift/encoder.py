@@ -63,8 +63,10 @@ def embed(texts: list[str]) -> Any:
 
     tok, model = runtime()
     result = np.empty((len(texts), 384), dtype=np.float32)
+    order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
     for start in range(0, len(texts), 32):
-        enc = tok.encode_batch(texts[start : start + 32])
+        batch = order[start : start + 32]
+        enc = tok.encode_batch([texts[i] for i in batch])
         ids = np.asarray([t.ids for t in enc], dtype=np.int64)
         mask = np.asarray([t.attention_mask for t in enc], dtype=np.int64)
         feed = {
@@ -76,7 +78,7 @@ def embed(texts: list[str]) -> Any:
             None, {key.name: feed[key.name] for key in model.get_inputs()}
         )[0]
         sums = (hidden * mask[:, :, None].astype(np.float32)).sum(axis=1)
-        result[start : start + len(enc)] = sums / np.maximum(
+        result[batch] = sums / np.maximum(
             np.linalg.norm(sums, axis=1, keepdims=True), 1e-8
         )
     return result

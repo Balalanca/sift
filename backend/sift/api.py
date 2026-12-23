@@ -76,13 +76,22 @@ def create_app(path: Path) -> FastAPI:
                 or int(size) > (LIMIT + 65536 if route == "/import" else 4_000_000)
             ):
                 return JSONResponse({}, 413)
-        response = await call_next(request)
+        import time
+
+        if route != "/health":
+            app.state.inflight = getattr(app.state, "inflight", 0) + 1
+        try:
+            response = await call_next(request)
+        finally:
+            if route != "/health":
+                app.state.inflight -= 1
+                app.state.last_request = time.monotonic()
         response.headers["Cache-Control"] = "no-store"
         return response
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.5.4"}
+        return {"status": "ok", "version": "0.6.0"}
 
     @app.post("/session")
     def session():
@@ -140,7 +149,7 @@ def create_app(path: Path) -> FastAPI:
                 interests=data.get("atlas", []),
                 settings=settings(db),
                 feed=available(db, True),
-                engine_version="0.5.4",
+                engine_version="0.6.0",
                 saved=[
                     dict(r)
                     for r in db.execute(
@@ -243,7 +252,10 @@ def create_app(path: Path) -> FastAPI:
                     >= 15
                 ):
                     db.execute("BEGIN IMMEDIATE")
-                    return {"added": refresh(db), "local": True}
+                    added = refresh(db)
+                    if added == 15 or (added and not search.personal):
+                        return {"added": added, "local": True}
+                    db.rollback()
                 try:
                     reserve(db)
                 except ValueError as exc:

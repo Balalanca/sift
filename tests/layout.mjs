@@ -9,6 +9,8 @@ try {
 	const errors = [];
 	page.on("pageerror", (error) => errors.push(error.message));
 	const state = {
+		ratings: {},
+		metrics: { impressions: 22, distinct_picks: 20, creators: 19, batches: 2 },
 		stats: { events: 50, videos: 38, creators: 16 },
 		settings: { exploration: 70, shorts: false, languages: "", suppress: "" },
 		feed: [
@@ -97,6 +99,10 @@ try {
 			return route.fulfill({
 				json: { added: 1, issues: ["YouTube metadata"] },
 			});
+		}
+		if (u.hostname === "127.0.0.1" && u.pathname === "/settings") {
+			Object.assign(state.settings, route.request().postDataJSON());
+			return route.fulfill({ json: {} });
 		}
 		if (u.hostname === "127.0.0.1" && u.pathname === "/rebuild")
 			return route.fulfill({ json: {} });
@@ -245,6 +251,34 @@ try {
 	await page
 		.getByText("Map rebuilt from local history.")
 		.waitFor({ timeout: 5000 });
+	await page.setViewportSize({ width: 1366, height: 850 });
+	await page.goto("http://127.0.0.1:49321/popup.html?studio#Atlas");
+	await page.getByLabel("Toggle map zoom").click();
+	assert.equal(
+		await page.getByLabel("Toggle map zoom").getAttribute("aria-pressed"),
+		"true",
+	);
+	await page.getByLabel("Toggle map zoom").click();
+	await page.getByLabel("Focus an interest").selectOption("0");
+	await page.getByLabel("Custom Atlas label").fill("Handmade ceramics");
+	await page.getByText("Rename", { exact: true }).click();
+	await page.getByText("Atlas label updated locally.").waitFor();
+	await page.reload();
+	await page
+		.getByLabel("Focus an interest")
+		.selectOption({ label: "Handmade ceramics" });
+	await page.getByText("Restore", { exact: true }).click();
+	await page.getByText("Atlas label updated locally.").waitFor();
+	await page.locator("nav").getByText("Discover").click();
+	await page.locator("#intensity").press("End");
+	await page.getByText(/15 unexplored/).waitFor();
+	assert.equal(
+		await page.evaluate(
+			() => document.documentElement.scrollWidth <= innerWidth,
+		),
+		true,
+	);
+	await page.screenshot({ path: "artifacts/studio-test.png" });
 	assert.deepEqual(errors, []);
 	console.log(
 		"Four views fit at 320, 360 and 400 px. All network requests intercepted.",

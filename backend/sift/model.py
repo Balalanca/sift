@@ -89,7 +89,7 @@ def rebuild(
         months[stamp[:7]] = months.get(stamp[:7], 0) + 1
         age = max(0, (now - datetime.fromisoformat(stamp)).days)
         m = mass.setdefault(vid, [0.0, 0.0, 0.0, float(age), float(age)])
-        m[0] += 0.15 + 0.45 * 2 ** (-age / 365) + 0.4 * 2 ** (-age / 30)
+        m[0] += 0.06 + 0.34 * 2 ** (-age / 365) + 0.60 * 2 ** (-age / 30)
         m[1] += 1
         m[2] += age <= 30
         m[4] = max(m[4], age)

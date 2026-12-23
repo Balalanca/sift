@@ -1,6 +1,15 @@
-import { call } from "./api";
+import { call, wake } from "./api";
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
+	if (
+		sender.id === chrome.runtime.id &&
+		sender.url?.startsWith(chrome.runtime.getURL("popup.html")) &&
+		message.kind === "wake"
+	) {
+		wake();
+		reply(true);
+		return false;
+	}
 	if (
 		sender.id !== chrome.runtime.id ||
 		!sender.url?.startsWith("https://www.youtube.com/") ||

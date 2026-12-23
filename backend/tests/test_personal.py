@@ -15,13 +15,7 @@ from sift.takeout import ingest
 
 
 def test_diverse_selection():
-    assert targets(70) == {
-        "match": 6,
-        "new": 3,
-        "dormant": 1,
-        "familiar": 1,
-        "adjacent": 4,
-    }
+    assert targets(70) == {"new": 11, "match": 4}
     assert targets(100)["new"] > targets(0)["new"]
     items = [dict(id=str(j), creator=f"c{j // 2}") for j in range(60)]
     topics = [{"center": np.eye(61)[0], "label": "Topic", "state": "Dormant"}]
@@ -34,8 +28,8 @@ def test_diverse_selection():
     assert len(picked) == 15
     assert len({items[int(i)]["creator"] for i, _ in picked}) == 15
     assert sum("Familiar creator" in r for _, r in picked) <= 1
-    assert 1 <= sum("Revisit" in r for _, r in picked) <= 3
-    assert len(choose(items, np.ones((60, 1)), [], set(), {}, 0, True, Counter())) == 1
+    assert sum("Revisit" in r for _, r in picked) == 4
+    assert len(choose(items, np.ones((60, 1)), [], set(), {}, 0, True, Counter())) == 0
 
 
 def test_localized(tmp_path):
@@ -151,3 +145,78 @@ def test_recover_valid_json_with_invalid_model_shapes(tmp_path, monkeypatch):
         db.execute("UPDATE summary SET payload=?", (json.dumps(fixed),))
         assert not public_profile(db)["interests"][0]["links"]
         assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("percent,new", [(0, 0), (25, 4), (50, 8), (75, 11), (100, 15)])
+def test_strict_mix(percent, new):
+    items = [dict(id=str(j), creator=f"c{j}") for j in range(40)]
+    topics = [dict(center=np.eye(41)[0], label="Chess", state="Established")]
+    vectors = np.eye(41)[1:]
+    vectors[:20, 0] = 1
+    vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+    args = (
+        items,
+        vectors,
+        topics,
+        {"c20"},
+        {"21": -0.25},
+        percent,
+        True,
+        Counter({"c22": 1}),
+    )
+    picked = choose(*args, excluded={"23"})
+    assert len(picked) == 15
+    assert sum(int(i) >= 20 for i, _ in picked) == new
+    assert not {i for i, _ in picked} & {"20", "21", "22", "23"}
+    short = choose(*args, excluded={str(i) for i in range(23, 40)})
+    assert len(short) == 15 - new
+
+
+def test_zero_exploration_no_profile(tmp_path):
+    from sift.ranking import refresh
+
+    with database(tmp_path / "cold") as db:
+        db.execute("""INSERT INTO preferences VALUES(1,'{"exploration":0}')""")
+        db.execute(
+            "INSERT INTO candidates VALUES('abc12345678','Ancient pottery','Studio','independent',NULL,'en')"
+        )
+        assert refresh(db) == 0
+
+
+def test_successive_unfamiliar_batches_never_repeat_creators():
+    # Orthogonal vectors isolate quota and repeat behaviour from the encoder.
+    items = [dict(id=str(j), creator=f"Studio {j // 2}") for j in range(98)]
+    topics = [dict(center=np.eye(99)[0], label="Gardening", state="Established")]
+    vectors = np.eye(99)[1:]
+    exposures: Counter[str] = Counter()
+    for _ in range(3):
+        picks = choose(
+            items,
+            vectors,
+            topics,
+            {"studio 0"},
+            {"2": -0.8, "3": -0.3},
+            100,
+            True,
+            exposures,
+            excluded={"4", "5"},
+        )
+        assert len(picks) == 15
+        names = {items[int(i)]["creator"].casefold() for i, _ in picks}
+        assert len(names) == 15 and not names.intersection(exposures)
+        assert not names.intersection({"studio 0", "studio 1", "studio 2"})
+        exposures.update(names)
+    assert len(exposures) == 45
+
+
+@pytest.mark.skipif(not encoder.installed(), reason="Optional verified model absent")
+def test_embedding_length_buckets_preserve_input_order():
+    titles = [
+        "Blue whales and their migration routes",
+        "Pottery",
+        "A guide to stained glass",
+    ] * 12
+    together = encoder.embed(titles)
+    references = encoder.embed(titles[:3])
+    for i, vector in enumerate(together):
+        assert vector @ references[i % 3] > 0.96

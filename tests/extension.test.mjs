@@ -23,7 +23,12 @@ test("manifest identity matches service", () => {
 		.slice(0, 32)
 		.replace(/./g, (x) => String.fromCharCode(97 + parseInt(x, 16)));
 	assert.ok(readFileSync("backend/sift/api.py", "utf8").includes(id));
-	assert.equal(m.permissions, undefined);
+	assert.deepEqual(m.permissions, ["nativeMessaging"]);
+	const host = JSON.parse(
+		readFileSync("packaging/windows/native.json", "utf8"),
+	);
+	assert.deepEqual(host.allowed_origins, [`chrome-extension://${id}/`]);
+	assert.equal(host.path, "Sift.exe");
 });
 test("navigation, Atlas, safe titles, feedback and no automatic refresh", async () => {
 	const w = popup();

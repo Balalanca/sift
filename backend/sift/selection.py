@@ -1,19 +1,12 @@
-"""Constrained greedy selection with soft discovery quotas and a redundancy penalty."""
+"""Constrained greedy selection with strict discovery quotas and a redundancy penalty."""
 
 from collections import Counter
 from typing import Any
 
 
 def targets(intensity: int) -> dict[str, int]:
-    novel = 1 + round(2 * (intensity / 70) ** 2)
-    adjacent = 2 + round(intensity / 35)
-    return {
-        "new": novel,
-        "adjacent": adjacent,
-        "match": 13 - novel - adjacent,
-        "dormant": 1,
-        "familiar": 1,
-    }
+    novel = (15 * intensity + 50) // 100
+    return {"new": novel, "match": 15 - novel}
 
 
 def choose(
@@ -26,6 +19,7 @@ def choose(
     neural: bool,
     exposures: Counter,
     preferred: set[str] | None = None,
+    excluded: set[str] | None = None,
 ) -> list[tuple[str, str]]:
     import numpy as np
     from threadpoolctl import threadpool_limits
@@ -38,6 +32,7 @@ def choose(
             if topics
             else np.zeros((len(pool), 1))
         )
+        raw = similarities.max(axis=1)
         # A coincidental match to one watch should not outrank a recurring interest.
         if topics:
             reliability = np.array(
@@ -81,11 +76,14 @@ def choose(
             np.count_nonzero(similarities >= (0.46 if neural else 0.28), axis=1) > 1
         )
         adjacent = connects | (best < (0.48 if neural else 0.28))
-        category = np.select(
-            [familiar, nearest < 0, states == "Dormant", adjacent],
-            [groups["familiar"], groups["new"], groups["dormant"], groups["adjacent"]],
-            default=groups["match"],
-        )
+        threshold = 0.35 if neural else 0.12
+        novel = (raw < threshold) & ~familiar & (exposure == 0) & (np.abs(gains) < 0.05)
+        if excluded:
+            novel &= np.array([v["id"] not in excluded for v in pool])
+        match = (nearest >= 0) & (states != "Provisional") & (gains > -0.15)
+        category = np.where(novel, groups["new"], groups["match"])
+        base += 0.07 * (states == "Emerging") - 0.10 * (states == "Dormant")
+        base[novel] = -raw[novel]
 
         def explain(i: int) -> str:
             # Generate text only for the selected titles.
@@ -124,18 +122,18 @@ def choose(
         families = np.zeros(len(parent_ids) + 1, dtype=int)
         categories = np.zeros(len(groups), dtype=int)
         redundancy = np.zeros(len(pool))
-        eligible = np.ones(len(pool), dtype=bool)
-        chosen = []
+        eligible = novel | match
+        chosen: list[tuple[str, str]] = []
         for _ in range(15):
-            eligible &= (redundancy <= 0.94) & (counts[nearest] < 3)
+            eligible &= (redundancy <= 0.94) & (categories[category] < quota[category])
             if not eligible.any():
                 break
             scores = base - 0.34 * redundancy
             scores -= 0.15 * counts[nearest]
             scores -= 0.09 * families[family]
-            scores += (0.12 if topics else 1.2) * (
-                categories[category] < quota[category]
-            )
+            # Interleave the two buckets. Never overfill one to mask a shortage.
+            due = (len(chosen) + 1) * quotas["new"] / 15 - categories[groups["new"]]
+            scores += 3 * (novel == (due >= 0.5))
             scores[~eligible] = -np.inf
             j = int(scores.argmax())
             chosen.append((pool[j]["id"], explain(j)))
@@ -145,7 +143,5 @@ def choose(
             if family[j]:
                 families[family[j]] += 1
             eligible &= creators_array != creators[j]
-            if familiar[j]:
-                eligible &= category != groups["familiar"]
             redundancy = np.maximum(redundancy, vectors @ vectors[j])
     return chosen

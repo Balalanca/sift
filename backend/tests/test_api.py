@@ -174,7 +174,7 @@ def test_refresh_picks_reuses_catalogue_then_reports_cooldown(client, monkeypatc
     assert refill().json()["added"] == 1
     state = post("/state").json()
     assert state["remaining"] == 7 and 0 < state["cooldown"] <= 20
-    assert len(state["feed"]) == 15
+    assert len(state["feed"]) == 1
     assert state["feed"][0]["id"] == "extra000000"
     assert refill().status_code == 429
     assert calls == [True]

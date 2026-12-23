@@ -1,4 +1,11 @@
 # Development log
+## 0.6 integrated preview
+The installer registers one native host for Edge and Chrome, restricted to the pinned Sift ID. The extension wakes it on explicit interaction. The automatic engine checks for two minutes of inactivity and waits for active requests. Manual and portable operation remain available. Full view opens the current section. Atlas now weights distinct videos by recency, shows activity states and supports zoom, custom labels and restoration.
+
+Exploration uses nearest whole slots out of 15, with half slots rounded up. Retrieval rotates public subject groups, alternates distant and close candidates and keeps private inputs local. Ranking screens recent creators, title overlap, feedback vectors and topic similarity. These tests estimate novelty. They cannot establish that a subject has never interested a viewer. A shorter batch no longer inherits the previous tail. Starter examples stay separate.
+
+Local source checks passed 46 Python tests and 14 Node tests. Three synthetic 100% batches had 45 different creators. Synthetic full-page label editing, zoom and 100% slider checks passed, as did the isolated Chromium workflow, map stress through 55 subjects, offline preview and mocked Worker checks. The repeat live search test is recorded in ROADMAP.md. No claim of improved personal relevance or speed follows from these checks.
+
 ## Windows preview verification
 The [unsigned 0.5.4 preview](https://github.com/Balalanca/sift/releases/tag/v0.5.4-preview) comes from public snapshot 79d2d83. [Windows packaging and release](https://github.com/Balalanca/sift/actions/runs/51232625947) and [source checks](https://github.com/Balalanca/sift/actions/runs/51232625911) passed. Local isolated upgrade from the pinned 0.2 payload verified 1,560 files and preserved an unrelated sentinel through removal. The Edge walkthrough confirmed all four tabs, chart selection, reload and persistence. The development branch adds singular wording for one remaining lookup and automated Atlas stress coverage.
 

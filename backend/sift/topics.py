@@ -322,7 +322,13 @@ def build_atlas(rows: list[tuple[str, str, str, str]], now: datetime) -> list[di
             lastDays=min(ages),
             strength=sum(2 ** (-a / 45) for a in ages),
             months=dict(sorted(Counter(s[:7] for _, s, _ in items).items())),
-            state="Dormant" if min(ages) > 90 else "Established",
+            state="Dormant"
+            if min(ages) > 90
+            else "Fading"
+            if min(ages) > 30
+            else "Emerging"
+            if sum(a <= 14 for a in ages) > len(ages) / 2
+            else "Established",
             links=[],
             children=[],
         )
@@ -333,7 +339,7 @@ def build_atlas(rows: list[tuple[str, str, str, str]], now: datetime) -> list[di
             continue
         buckets: dict[str, list] = defaultdict(list)
         for record in items:
-            if record[2]:
+            if record[2] and normalized(record[2]) != normalized(name):
                 buckets[record[2].casefold()].append(record)
         for subset in buckets.values():
             child = node(subset[0][2], subset, True)

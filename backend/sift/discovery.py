@@ -293,13 +293,25 @@ def shortlist(
         for t in adapted(public.db, data)
         if t["support"] >= 2 and t["state"] != "Provisional" and t["label"] != "Other"
     ]
-    if not topics:
+    from .ranking import settings
+
+    intensity = settings(public.db).exploration
+    if not topics and not intensity:
         return []
     topics.sort(key=lambda t: -t["strength"])
     topics = topics[:36]
     index: dict[str, tuple[str, str, str]] = {}
     progress("Reading public video titles")
-    for term in ("", "music", "game", "film", "science", "art"):
+    groups = (
+        ("music", "game", "film", "science", "art"),
+        ("history", "engineering", "documentary", "sport", "design"),
+        ("craft", "nature", "travel", "physics", "cooking"),
+        ("jazz", "woodworking", "animation", "ocean", "architecture"),
+    )
+    turn = public.db.execute(
+        "SELECT coalesce(max(batch),0)+coalesce((SELECT attempts FROM usage WHERE day=date('now')),0) FROM impressions"
+    ).fetchone()[0]
+    for term in ("", *groups[turn % len(groups)]):
         params = dict(
             query="youtube.com/watch " + term,
             tags="story",
@@ -316,12 +328,14 @@ def shortlist(
     entries = list(index.values())
     if not entries:
         return []
+    if not topics:
+        return entries[:32]
     progress(f"Matching {len(entries):,} titles locally")
     texts = [e[1] for e in entries]
     history = [
         r[0]
         for r in public.db.execute(
-            "SELECT title FROM videos WHERE title!='' ORDER BY rowid DESC LIMIT 3000"
+            "SELECT title FROM videos JOIN events ON video=videos.id WHERE title!='' GROUP BY video ORDER BY max(stamp) DESC LIMIT 3000"
         )
     ]
     history = [t for t in history if english(t)]
@@ -353,8 +367,11 @@ def shortlist(
     rank = scores.max(axis=1) + 0.26 * overlap[ids]
     counts = np.zeros(len(topics))
     result = []
-    for _ in range(min(32, len(ids))):
-        j = int(np.argmax(rank - 0.09 * counts[best]))
+    distance = -rank.copy()
+    for i in range(min(32, len(ids))):
+        explore = ((i + 1) * intensity + 50) // 100 > (i * intensity + 50) // 100
+        j = int(np.argmax((distance if explore else rank) - 0.09 * counts[best]))
+        distance[j] = -np.inf
         counts[best[j]] += 1
         result.append(entries[ids[j]])
         rank[j] = -np.inf

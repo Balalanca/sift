@@ -41,10 +41,11 @@ class Action(Video):
 
 
 class Settings(BaseModel):
-    exploration: int = Field(default=70, ge=0, le=100)
+    exploration: int = Field(default=30, ge=0, le=100)
     shorts: bool = False
     thumbnails: bool = True
     languages: Literal["en"] = "en"
+    aliases: dict[str, str] = Field(default_factory=dict, max_length=150)
     suppress: str = Field(default="", max_length=500)
 
 
@@ -109,12 +110,11 @@ def record(db: sqlite3.Connection, a: Action) -> bool:
 def available(db: sqlite3.Connection, current: bool = False) -> list[dict]:
     query = """SELECT c.* """
     if current:
-        # Keep the tail of the previous selection on partial refills. Bound the
-        # window before filtering so dismissals don't turn into infinite scrolling.
+        # Keep only the most recent batch, even when it contains fewer than 15 picks.
         query += """,i.reason,i.batch=(SELECT max(batch) FROM impressions) AS latest,(SELECT story FROM origin WHERE video=c.id) story
         FROM candidates c JOIN (
             SELECT video,reason,batch,rowid AS position FROM impressions
-            WHERE batch=(SELECT max(batch) FROM impressions) OR created>datetime('now','-28 days')
+            WHERE batch=(SELECT max(batch) FROM impressions)
             ORDER BY batch DESC,rowid LIMIT 15
         ) i ON c.id=i.video WHERE 1"""
     else:
@@ -160,15 +160,15 @@ def refresh(db: sqlite3.Connection) -> int:
     topics = adapted(db, data)
     vec = data["vectors"]
     familiar = {
-        r[0].casefold()
+        (r[0] or "").strip().casefold()
         for r in db.execute(
-            "SELECT creator FROM videos UNION SELECT creator FROM actions WHERE active=1 AND kind IN ('worth','watched')"
+            "SELECT creator FROM videos UNION SELECT creator FROM actions WHERE active=1"
         )
     }
     exp = settings(db).exploration
-    signals = {"worth": 0.12, "more": 0.35, "less": -0.35, "save": 0.05}
+    signals = {"reject": -0.4, "worth": 0.12, "more": 0.35, "less": -0.35, "save": 0.05}
     pool = available(db)
-    if topics and (
+    if (topics or db.execute("SELECT 1 FROM preferences").fetchone()) and (
         any(c["source"] != "starter" for c in pool)
         or db.execute(
             "SELECT 1 FROM impressions JOIN candidates ON video=id WHERE source!='starter' LIMIT 1"
@@ -177,6 +177,17 @@ def refresh(db: sqlite3.Connection) -> int:
         pool = [c for c in pool if c["source"] != "starter"]
     if not pool:
         return 0
+    if all(c["source"] == "starter" for c in pool):
+        if db.execute("SELECT 1 FROM preferences").fetchone():
+            return 0
+        batch = db.execute(
+            "SELECT coalesce(max(batch),0)+1 FROM impressions"
+        ).fetchone()[0]
+        db.executemany(
+            "INSERT INTO impressions(batch,video,reason) VALUES(?,?,'Starter example')",
+            [(batch, c["id"]) for c in pool[:15]],
+        )
+        return min(15, len(pool))
     feedback = [
         (signals[k], title)
         for title, k in db.execute(
@@ -214,8 +225,74 @@ def refresh(db: sqlite3.Connection) -> int:
             "SELECT creator FROM impressions JOIN candidates ON video=candidates.id WHERE created>datetime('now','-90 days')"
         )
     )
+    excluded: set[str] = set()
+    # Before any preference or activity, the catalogue has no familiar subjects.
+    if (
+        not topics
+        and not db.execute(
+            "SELECT 1 FROM videos UNION SELECT 1 FROM actions WHERE active=1 UNION SELECT 1 FROM preferences LIMIT 1"
+        ).fetchone()
+    ):
+        exp = 100
+    if exp:
+        history = [
+            r[0]
+            for r in db.execute(
+                "SELECT title FROM actions WHERE active=1 UNION SELECT title FROM videos"
+            )
+            if r[0]
+        ]
+        excluded.update(
+            r[0] for r in db.execute("SELECT video FROM actions WHERE active=1")
+        )
+        if history:
+            from sklearn.feature_extraction.text import HashingVectorizer
+
+            texts = [c["title"] for c in pool]
+            tf = HashingVectorizer(
+                analyzer="char_wb",
+                ngram_range=(3, 4),
+                alternate_sign=False,
+                dtype=np.float32,
+            )
+            matrix = tf.fit_transform(history + texts)
+            for i in range(0, len(pool), 128):
+                overlap = (
+                    (
+                        matrix[len(history) + i : len(history) + i + 128]
+                        @ matrix[: len(history)].T
+                    )
+                    .max(axis=1)
+                    .toarray()
+                    .ravel()
+                )
+                excluded.update(
+                    pool[i + j]["id"] for j in np.flatnonzero(overlap >= 0.32)
+                )
+            if neural:
+                # Compare individual examples too. A cluster centre can lose a niche subject.
+                for query, limit in [
+                    (
+                        "SELECT DISTINCT title FROM actions WHERE active=1 AND title!=''",
+                        0.35,
+                    ),
+                    (
+                        "SELECT title FROM videos JOIN events ON video=videos.id WHERE title!='' GROUP BY video ORDER BY max(stamp) DESC LIMIT 1500",
+                        0.52,
+                    ),
+                ]:
+                    refs = cached(
+                        db, [r[0] for r in db.execute(query) if english(r[0])]
+                    )
+                    if len(refs):
+                        for i in range(0, len(pool), 128):
+                            scores = (vectors[i : i + 128] @ refs.T).max(axis=1)
+                            excluded.update(
+                                pool[i + j]["id"]
+                                for j in np.flatnonzero(scores >= limit)
+                            )
     chosen = choose(
-        pool, vectors, topics, familiar, bias, exp, neural, exposures, {"en"}
+        pool, vectors, topics, familiar, bias, exp, neural, exposures, {"en"}, excluded
     )
     batch = db.execute("SELECT coalesce(max(batch),0)+1 FROM impressions").fetchone()[0]
     db.executemany(

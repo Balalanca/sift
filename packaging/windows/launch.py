@@ -3,16 +3,17 @@
 import os
 import sys
 import threading
+import time
 import tkinter as tk
 import winreg
 from pathlib import Path
 from tkinter import ttk
 
 import uvicorn
-from sift.api import app
+from sift.api import ORIGIN, app
 
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
-COMMAND = f'"{sys.executable}"'
+COMMAND = f'"{sys.executable}" --auto'
 
 
 def launch() -> None:
@@ -114,7 +115,29 @@ if __name__ == "__main__":
     import multiprocessing
 
     multiprocessing.freeze_support()
-    if "--smoke" in sys.argv:
+    if sys.argv[1:2] in ([ORIGIN + "/"], ["--auto"]):
+
+        class IdleServer(uvicorn.Server):
+            async def on_tick(self, counter: int) -> bool:
+                if (
+                    not getattr(app.state, "inflight", 0)
+                    and time.monotonic() - app.state.last_request > 120
+                ):
+                    return True
+                return await super().on_tick(counter)
+
+        app.state.last_request = time.monotonic()
+        IdleServer(
+            uvicorn.Config(
+                app,
+                host="127.0.0.1",
+                port=49321,
+                proxy_headers=False,
+                access_log=False,
+                log_config=None,
+            )
+        ).run()
+    elif "--smoke" in sys.argv:
         uvicorn.run(
             app,
             host="127.0.0.1",

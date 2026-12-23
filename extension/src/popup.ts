@@ -46,6 +46,7 @@ type State = {
 		thumbnails?: boolean;
 		languages: string;
 		suppress: string;
+		aliases?: Record<string, string>;
 	};
 	languages: Record<string, number>;
 	version: string;
@@ -68,6 +69,18 @@ const notice = document.querySelector("#notice") as HTMLElement;
 const connection = document.querySelector("#connection") as HTMLElement;
 const tabs = document.querySelectorAll<HTMLButtonElement>("nav button");
 let page = location.search === "?import" ? "Settings" : "Discover";
+const full = location.search === "?studio";
+const expand = element("a", "Full view ↗", "expand");
+expand.target = "_blank";
+expand.rel = "noreferrer";
+if (full) {
+	document.body.classList.add("studio");
+	const start = Array.from(tabs).find(
+		(t) => t.textContent === location.hash.slice(1),
+	);
+	if (start?.textContent) page = start.textContent;
+} else if (location.protocol === "chrome-extension:" && !location.search)
+	connection.before(expand);
 let state: State;
 let busy = false;
 let exhausted = false;
@@ -196,6 +209,7 @@ function evidence(v: Video) {
 function why(v: Video) {
 	if (v.source === "starter") return "Starter collection";
 	if (!v.reason) return "Saved for later";
+	if (v.reason.startsWith("Explore")) return v.reason;
 	if (v.reason.startsWith("Related to your feedback")) return v.reason;
 	const matched = evidence(v);
 	const creator = v.reason.split(" • ")[1];
@@ -299,7 +313,16 @@ function slider(defer = false, target = main) {
 	input.id = "intensity";
 	name.htmlFor = input.id;
 	input.value = String(state.settings.exploration);
+	const mix = element("small", "", "mix");
+	const explain = () => {
+		const n = Math.round((Number(input.value) * 15) / 100);
+		mix.textContent =
+			n + " unexplored · " + (15 - n) + " familiar picks on refresh";
+		input.setAttribute("aria-valuetext", input.value + "%, " + mix.textContent);
+	};
+	explain();
 	input.oninput = () => {
+		explain();
 		value.textContent = `${input.value}%`;
 	};
 	if (!defer)
@@ -313,7 +336,7 @@ function slider(defer = false, target = main) {
 			});
 	const scale = element("div", "", "scale");
 	scale.append(name, input, value);
-	target.append(scale);
+	target.append(scale, mix);
 	return input;
 }
 function importer() {
@@ -1085,6 +1108,12 @@ function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 }
 function render() {
 	main.replaceChildren();
+	expand.href = "popup.html?studio#" + page;
+	if (full) {
+		document.title = page + " · Sift";
+		history.replaceState(null, "", "#" + page);
+		document.body.dataset.page = page;
+	}
 	for (const b of tabs) b.ariaCurrent = String(b.textContent === page);
 	if (page === "Settings") return settings();
 	if (page === "Atlas") {
@@ -1098,7 +1127,32 @@ function render() {
 				}),
 			),
 		);
-		main.append(heading, atlas(state.interests));
+		const aliases = state.settings.aliases ?? {};
+		main.append(
+			heading,
+			atlas(state.interests, aliases, (key, name) =>
+				run(async () => {
+					const next = { ...aliases };
+					if (name) next[key] = name;
+					else delete next[key];
+					await call("settings", { ...state.settings, aliases: next });
+					return "Atlas label updated locally.";
+				}),
+			),
+		);
+		if (full)
+			main.append(
+				element(
+					"p",
+					state.stats.videos.toLocaleString() +
+						" videos · " +
+						state.stats.creators.toLocaleString() +
+						" creators · " +
+						state.stats.events.toLocaleString() +
+						" recorded views",
+					"insights",
+				),
+			);
 		return;
 	}
 	if (page === "Watchlist") return watchlist();
@@ -1147,6 +1201,28 @@ function render() {
 		main.append(row);
 	}
 	slider();
+	if (personal && !starter && state.feed.length < 15)
+		main.append(
+			element(
+				"small",
+				state.feed.length +
+					" of 15 picks available. Short selections stay separate from earlier picks.",
+				"shortfall",
+			),
+		);
+	if (full && state.metrics)
+		main.append(
+			element(
+				"p",
+				state.metrics.distinct_picks +
+					" distinct picks · " +
+					state.metrics.creators +
+					" creators · " +
+					state.metrics.batches +
+					" selections",
+				"insights",
+			),
+		);
 
 	if (!personal && (exhausted || !state.feed.length)) {
 		const help = element("section", "", "refill");
@@ -1184,12 +1260,30 @@ function render() {
 		return;
 	}
 
+	if (full && personal) {
+		const overview = element("section", "", "overview");
+		const selection = element("div", "", "selection");
+		const controls = element("div", "", "controls");
+		const selectors = [".scale", ".mix", ".shortfall", ".sources"];
+		for (const node of Array.from(main.children)) {
+			if (selectors.some((s) => node.matches(s))) controls.append(node);
+			else selection.append(node);
+		}
+		const label = element("h2", "Next selection");
+		controls.prepend(label);
+		overview.append(selection, controls);
+		main.append(overview);
+	}
+	const grid = element("div", "", "picks");
 	main.append(
 		element(
 			"small",
 			`${state.feed.length} ${state.feed.length === 1 ? "pick" : "picks"} · Local catalogue`,
 			"count",
 		),
+		grid,
+	);
+	grid.append(
 		...state.feed
 			.map((v) => ({
 				v,

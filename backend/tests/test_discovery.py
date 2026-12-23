@@ -250,7 +250,7 @@ def test_personal_shortlist_keeps_history_off_network(tmp_path, monkeypatch):
         assert "bbbbbbbbbbb" in next(url for url in sent if "oembed" in url)
 
 
-def test_partial_refill_preserves_eligible_picks_without_counting_twice(tmp_path):
+def test_partial_refill_does_not_mix_batches(tmp_path):
     with database(tmp_path / "partial") as db:
         for i, creator in enumerate(["One", "Two", "Three", "Two", "Four"]):
             db.execute(
@@ -262,10 +262,10 @@ def test_partial_refill_preserves_eligible_picks_without_counting_twice(tmp_path
                 (1 if i < 3 else 2, str(i)),
             )
         db.execute("INSERT INTO actions(video,kind) VALUES('2','reject')")
-        assert [c["id"] for c in available(db, True)] == ["3", "4", "0"]
+        assert [c["id"] for c in available(db, True)] == ["3", "4"]
         assert not available(db)
     with database(tmp_path / "partial") as db:
-        assert [c["latest"] for c in available(db, True)] == [1, 1, 0]
+        assert [c["latest"] for c in available(db, True)] == [1, 1]
         assert db.execute("SELECT COUNT(*) FROM impressions").fetchone()[0] == 5
 
 

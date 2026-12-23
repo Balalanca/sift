@@ -10,7 +10,7 @@ extension = Path("extension/dist")
 version = json.loads((extension / "manifest.json").read_text(encoding="utf-8"))[
     "version"
 ]
-if version != "0.5.4":
+if version != "0.6.0":
     raise ValueError("Check the version in the Windows build scripts")
 prefix = f"Sift-{version}"
 portable = root / f"{prefix}.zip"
@@ -43,6 +43,7 @@ with (
         "WORDNET-LICENSE.txt",
         "THIRD-PARTY.txt",
         "Sift.exe",
+        "native.json",
         "START-HERE.txt",
         "encoder/onnx/model_quint8_avx2.onnx",
     ]:

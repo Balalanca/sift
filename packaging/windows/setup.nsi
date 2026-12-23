@@ -3,17 +3,19 @@ RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
-Name "Sift 0.5.4 Preview"
+Name "Sift 0.6.0 Preview"
 !ifdef SIFT_TEST_DIR
 OutFile "${SIFT_TEST_DIR}\sandbox.exe"
 !else
-OutFile "..\..\artifacts\Sift-0.5.4-Setup.exe"
+OutFile "..\..\artifacts\Sift-0.6.0-Setup.exe"
 !endif
 InstallDir "$LOCALAPPDATA\Programs\Sift"
 SetCompressor zlib
 BrandingText "Sift • Less noise. Better discoveries."
-!define SRC "..\..\artifacts\v054\dist\Sift"
+!define SRC "..\..\artifacts\v060\dist\Sift"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sift"
+!define EDGEHOST "Software\Microsoft\Edge\NativeMessagingHosts\app.sift.engine"
+!define CHROMEHOST "Software\Google\Chrome\NativeMessagingHosts\app.sift.engine"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define MUI_WELCOMEPAGE_TEXT "Install Sift for this Windows user. Close any running Sift window first.$\r$\n$\r$\nAfter setup, open Extensions in Chrome or Edge, enable Developer mode, select Load unpacked and choose the extension folder shown by Sift."
 !insertmacro MUI_PAGE_WELCOME
@@ -33,19 +35,22 @@ Section "Sift and unpacked extension" Core
  File /r "${SRC}\*"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
 !ifndef SIFT_TEST_DIR
+ WriteRegStr HKCU "${EDGEHOST}" "" "$INSTDIR\native.json"
+ WriteRegStr HKCU "${CHROMEHOST}" "" "$INSTDIR\native.json"
  CreateShortcut "$SMPROGRAMS\Sift.lnk" "$INSTDIR\Sift.exe"
  WriteRegStr HKCU "${APPKEY}" "DisplayName" "Sift Preview"
- WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.5.4"
+ WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.6.0"
  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\Sift.exe"
  WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  ReadRegStr $0 HKCU "${RUNKEY}" "Sift"
- StrCmp $0 '"$INSTDIR\Sift.exe"' 0 +2
+ StrCmp $0 '"$INSTDIR\Sift.exe"' +2
+ StrCmp $0 '"$INSTDIR\Sift.exe" --auto' 0 +2
  DeleteRegValue HKCU "${RUNKEY}" "Sift"
 !endif
 SectionEnd
 !ifndef SIFT_TEST_DIR
 Section "Start Sift when I sign in" Startup
- WriteRegStr HKCU "${RUNKEY}" "Sift" '"$INSTDIR\Sift.exe"'
+ WriteRegStr HKCU "${RUNKEY}" "Sift" '"$INSTDIR\Sift.exe" --auto'
 SectionEnd
 !endif
 Function .onInit
@@ -60,6 +65,7 @@ Function .onInit
  IfFileExists "$INSTDIR\Sift.exe" 0 done
  ReadRegStr $0 HKCU "${RUNKEY}" "Sift"
  StrCmp $0 '"$INSTDIR\Sift.exe"' done
+ StrCmp $0 '"$INSTDIR\Sift.exe" --auto' done
  !insertmacro UnselectSection ${Startup}
  done:
 !endif
@@ -74,12 +80,19 @@ Section "Uninstall"
  StrCmp $INSTDIR "$LOCALAPPDATA\Programs\Sift" +2
  Abort
  ReadRegStr $0 HKCU "${RUNKEY}" "Sift"
- StrCmp $0 '"$INSTDIR\Sift.exe"' 0 +2
+ StrCmp $0 '"$INSTDIR\Sift.exe"' +2
+ StrCmp $0 '"$INSTDIR\Sift.exe" --auto' 0 +2
  DeleteRegValue HKCU "${RUNKEY}" "Sift"
  DeleteRegKey HKCU "${APPKEY}"
+ ReadRegStr $0 HKCU "${EDGEHOST}" ""
+ StrCmp $0 "$INSTDIR\native.json" 0 +2
+ DeleteRegKey HKCU "${EDGEHOST}"
+ ReadRegStr $0 HKCU "${CHROMEHOST}" ""
+ StrCmp $0 "$INSTDIR\native.json" 0 +2
+ DeleteRegKey HKCU "${CHROMEHOST}"
  Delete "$SMPROGRAMS\Sift.lnk"
 !endif
- !include "..\..\artifacts\v054\uninstall-files.nsh"
+ !include "..\..\artifacts\v060\uninstall-files.nsh"
  Delete "$INSTDIR\Uninstall.exe"
  RMDir "$INSTDIR"
 SectionEnd

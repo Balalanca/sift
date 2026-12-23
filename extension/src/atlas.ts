@@ -105,9 +105,10 @@ function pack(items: Topic[], width: number, height: number): Disc[] {
 		right = 0,
 		top = 0,
 		bottom = 0;
-	const peak = Math.max(0.01, ...items.map((t) => t.support));
-	for (const topic of [...items].sort((a, b) => b.support - a.support)) {
-		const r = Math.max(19, 83 * Math.sqrt(topic.support / peak));
+	const weight = (t: Topic) => Math.max(0.01, t.strength || t.support);
+	const peak = Math.max(0.01, ...items.map((t) => weight(t)));
+	for (const topic of [...items].sort((a, b) => weight(b) - weight(a))) {
+		const r = Math.max(19, 83 * Math.sqrt(weight(topic) / peak));
 		let x = 0,
 			y = 0,
 			best = Infinity;
@@ -149,7 +150,19 @@ function pack(items: Topic[], width: number, height: number): Disc[] {
 	}));
 }
 
-export function atlas(topics: Topic[]) {
+export function atlas(
+	source: Topic[],
+	aliases: Record<string, string> = {},
+	rename?: (key: string, name: string) => void,
+) {
+	const topics: Topic[] = source.map((t) => ({
+		...t,
+		label: aliases[t.label] || t.label,
+		children: t.children?.map((c) => ({
+			...c,
+			label: aliases[t.label + "/" + c.label] || c.label,
+		})),
+	}));
 	const box = document.createElement("div");
 	if (!topics.length) {
 		box.textContent =
@@ -176,7 +189,26 @@ export function atlas(topics: Topic[]) {
 	const trend = document.createElement("div");
 	trend.className = "trend";
 	tools.append(picker, back);
-	box.append(tools, svg, legend, info, trend);
+	box.className = "atlas";
+	const viewport = document.createElement("div");
+	viewport.className = "viewport";
+	const zoom = document.createElement("button");
+	zoom.textContent = "2×";
+	zoom.ariaLabel = "Toggle map zoom";
+	zoom.ariaPressed = "false";
+	zoom.onclick = () => {
+		const on = zoom.ariaPressed !== "true";
+		zoom.ariaPressed = String(on);
+		zoom.textContent = on ? "1×" : "2×";
+		svg.style.width = on ? "200%" : "100%";
+		viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
+		viewport.scrollTop = (viewport.scrollHeight - viewport.clientHeight) / 2;
+	};
+	tools.append(zoom);
+	viewport.append(svg);
+	const editor = document.createElement("form");
+	editor.className = "rename";
+	box.append(tools, viewport, legend, info, trend, editor);
 
 	for (const [i, t] of topics.entries()) {
 		picker.add(new Option(t.label, String(i)));
@@ -191,7 +223,7 @@ export function atlas(topics: Topic[]) {
 				: t.lastDays === 0
 					? " · Today"
 					: ` · ${t.lastDays}d ago`;
-		info.textContent = `${t.label} · ${t.support} views · ${t.videos ?? t.support} videos${days}${recent}`;
+		info.textContent = `${t.label} · ${t.state} · ${t.support} views · ${t.videos ?? t.support} videos${days}${recent}`;
 		const months = Object.entries(t.months ?? {}).slice(-12);
 		const peak = Math.max(1, ...months.map(([, v]) => v));
 		trend.replaceChildren();
@@ -215,10 +247,37 @@ export function atlas(topics: Topic[]) {
 		back.hidden = !active;
 		legend.textContent = active
 			? "Select Overview to see all interests."
-			: "Bubble area follows view count.";
+			: "Larger circles reflect more recent, repeated viewing.";
 		info.textContent = "Select any circle to explore its activity.";
 		trend.replaceChildren();
-		if (active) describe(active.children?.[child] ?? active);
+		editor.replaceChildren();
+		if (active) {
+			describe(active.children?.[child] ?? active);
+			const original = source[parent];
+			const leaf = original.children?.[child];
+			const key = leaf ? original.label + "/" + leaf.label : original.label;
+			if (rename) {
+				const field = document.createElement("input");
+				field.ariaLabel = "Custom Atlas label";
+				field.placeholder = leaf?.label ?? original.label;
+				field.maxLength = 36;
+				field.value = aliases[key] ?? "";
+				const save = document.createElement("button");
+				save.textContent = "Rename";
+				editor.append(field, save);
+				if (aliases[key]) {
+					const reset = document.createElement("button");
+					reset.type = "button";
+					reset.textContent = "Restore";
+					reset.onclick = () => rename(key, "");
+					editor.append(reset);
+				}
+				editor.onsubmit = (e) => {
+					e.preventDefault();
+					rename(key, field.value.trim());
+				};
+			}
+		}
 		info.className = "map-info";
 		legend.className = "map-key";
 		svg.replaceChildren();
@@ -285,7 +344,8 @@ export function atlas(topics: Topic[]) {
 				};
 				const reset = () => {
 					if (picker.value) return;
-					legend.textContent = "Bubble area follows view count.";
+					legend.textContent =
+						"Larger circles reflect more recent, repeated viewing.";
 				};
 				c.onmouseenter = summary;
 				c.onfocus = summary;

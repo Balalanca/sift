@@ -1,6 +1,21 @@
 # Roadmap
 Use the numbered acceptance criteria in [the specification](PROJECT_SPECIFICATION.md#part-xv--implementation-roadmap).
 
+## 0.6 integrated update and acceptance criteria
+
+Develop and test these changes together. Verify functionality first, then polish the interface and run a complete installed Edge walkthrough before release.
+
+- Start the local engine invisibly on demand, recover from crashes and exit after inactivity. Preserve existing profiles and startup preferences.
+- Broaden the catalogue beyond current sources. Improve niche matches, recent-interest weighting, creator diversity and learning from explicit feedback. Measure relevance and repetition across successive refreshes. Keep search separate from learning.
+- Allocate actual recommendation slots by exploration percentage. At 0% use only established interests. At 100% require topics unrelated to both positive and negative signals, including semantic neighbours. Exclude known creators, watched videos and recent discoveries from exploration. Preserve English-only, quality and block filters. Show a shortfall if eligible results run out. Test both endpoints and intermediate splits, including odd batch sizes.
+- Refine Atlas labels, adaptive nested subjects, size by recent engagement, emerging and fading interests, corrections, zoom and navigation. Avoid generic categories or fixed bubble counts.
+- Keep the compact popup and add a full-page feed, Atlas, insights and controls. Adopt deeper emerald, restrained gold and less white across both surfaces. Check contrast, alignment, zoom and keyboard use.
+- Improve first-run speed, offline recovery, installation and updates. Test Windows compatibility and prepare for signing and store distribution subject to external requirements.
+
+**Live check completed manually** — After the early registration refusal, a manual test through the installed client on 23 December returned 24 distinct video IDs for “pottery techniques”. The repeat returned the same ordered IDs with two searches remaining on both responses. The scheduled run itself could not be verified.
+
+**Scope** — 0.6 broadens the public index queries, retains independent catalogue import and keeps YouTube API results separate. Another independent provider, signed automatic updates, browser store publication, sustained real-world relevance and multi-version Windows sign-in testing remain open. No signing keys are distributed with Sift.
+
 **Current position.** 0.4 adds optional, separate YouTube search. Sift provides offline knowledge expansion, hierarchical interest families, private replay, outcome summaries and release tooling. [Public source and Windows checks](https://github.com/Balalanca/sift/actions) are available. Signed-out YouTube mounting, local Takeout ingestion, reimport and three packaged browser workflows passed. A separate live staging Worker answered repeated and cross-client searches. Long-term uptime and satisfaction remain unproven.
 
 The [0.5.0 Windows preview](https://github.com/Balalanca/sift/releases/tag/v0.5.0-preview) adds offline search drafts, separate search tabs, deeper community retrieval, model validation, Watchlist filtering, thumbnail preferences and a revised Atlas. The packaged flow passed on a disposable Windows runner.
