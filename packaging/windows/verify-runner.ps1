@@ -5,16 +5,18 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 }
 Set-Location "$PSScriptRoot/../.."
 $env:SIFT_BUNDLE = Join-Path $env:LOCALAPPDATA 'Programs/Sift'
-$runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+$runKey = 'HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run'
 function Get-SiftStartup {
-    Get-ItemPropertyValue -Path $runKey -Name Sift -ErrorAction SilentlyContinue
+    # A missing value is expected before setup and after removal.
+    [Microsoft.Win32.Registry]::GetValue($runKey, 'Sift', $null)
 }
 if ((Test-Path $env:SIFT_BUNDLE) -or (Get-SiftStartup)) {throw 'Expected a clean profile.'}
 function Install-SiftPreview {
     $setup = Start-Process -FilePath 'artifacts/Sift-0.3.0-Setup.exe' -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
     if ($setup.ExitCode -ne 0) {throw 'Setup failed'}
     if (-not (Test-Path "$env:SIFT_BUNDLE/Sift.exe")) {throw 'Missing launcher'}
-    if (-not (Get-SiftStartup)) {throw 'Missing startup registration'}
+    $expected = '"' + (Join-Path $env:SIFT_BUNDLE 'Sift.exe') + '"'
+    if ((Get-SiftStartup) -ne $expected) {throw 'Incorrect startup registration'}
 }
 Install-SiftPreview
 $probe = Join-Path $env:SIFT_BUNDLE 'unrelated.txt'
@@ -23,7 +25,12 @@ Install-SiftPreview
 $env:SIFT_TEST_LAUNCHER = '1'
 node tests/smoke.mjs
 if ($LASTEXITCODE) {throw 'Installed smoke test failed'}
-$remove = Start-Process -FilePath "$env:SIFT_BUNDLE/Uninstall.exe" -WindowStyle Hidden -ArgumentList "/S _?=$env:SIFT_BUNDLE" -Wait -PassThru
+$remove = Start-Process -FilePath "$env:SIFT_BUNDLE/Uninstall.exe" -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
+$deadline = [DateTime]::UtcNow.AddSeconds(60)
+while ((Test-Path "$env:SIFT_BUNDLE/Uninstall.exe") -and [DateTime]::UtcNow -lt $deadline) {
+    Start-Sleep -Milliseconds 250
+}
 if ($remove.ExitCode -ne 0 -or (Get-SiftStartup)) {throw 'Uninstall failed'}
+if (Test-Path "$env:SIFT_BUNDLE/Uninstall.exe") {throw 'Uninstaller did not remove itself'}
 if (Test-Path "$env:SIFT_BUNDLE/Sift.exe") {throw 'Launcher still installed'}
 if (-not (Test-Path -LiteralPath $probe)) {throw 'Uninstaller removed unrelated files'}

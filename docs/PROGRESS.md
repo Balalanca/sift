@@ -1,4 +1,7 @@
 # Development log
+## Installed workflow verification
+Preview run 2 passed setup, reinstall and Chromium smoke on a disposable Windows runner. After removal the registry provider threw on the expected missing startup property. Use a null default for absence, check the exact launcher path while installed and test normal uninstaller self-removal. Verified that the staging configuration matches the deployed Worker and that the isolated test client keeps search results outside training.
+
 ## Hosted preview and gateway staging
 The full Windows CI run passed on GitHub after enforcing LF. Preview run 1 stopped at the NSIS checksum guard. Try alternate SourceForge mirrors with bounded HTTPS transfers and the original SHA-256 pin. A separately deployed free staging Worker with a restricted encrypted key returned the same 25 results to two clients. The second client's allowance remained at three. The staging budget is ten searches per day and three per installation. The public preview still ships disconnected pending a policy review.
 
