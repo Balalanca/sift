@@ -225,6 +225,54 @@ try {
 	);
 	assert.equal(exported.public_cache, undefined);
 	await page.getByText("Private export prepared").waitFor();
+	await page.getByRole("button", { name: "Watchlist", exact: true }).click();
+	await page.getByLabel("Filter saved videos").fill("no-such-saved-video");
+	await page.getByText(/No matches/).waitFor();
+	await page.getByLabel("Filter saved videos").fill("");
+	assert.equal(await page.locator("article").count(), 1);
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByLabel("Load thumbnails from YouTube").uncheck();
+	await page.getByText("Save preferences", { exact: true }).click();
+	await page.getByText("Preferences saved").waitFor();
+	const catalogue = [
+		"Pottery glazing",
+		"Jazz improvisation",
+		"Medieval castles",
+		"How dolphins swim",
+		"Atmospheric optics",
+		"Bread recipes",
+		"The space race",
+		"Ancient Roman roads",
+		"Violin tuning",
+		"Solar panels",
+		"Knitting socks",
+		"Folding paper cranes",
+		"Car repairs",
+		"Garden design",
+		"Learning Spanish",
+	].map((title, i) => ({
+		id: `example00${String(i).padStart(2, "0")}`,
+		title,
+		creator: `Example ${i}`,
+		language: "en",
+	}));
+	await page.getByLabel("Independent video catalogue").setInputFiles({
+		name: "synthetic.json",
+		mimeType: "application/json",
+		buffer: Buffer.from(JSON.stringify(catalogue)),
+	});
+	await page.getByText(/Added 15 of 15/).waitFor();
+	await page.getByRole("button", { name: "Discover", exact: true }).click();
+	await page.getByRole("button", { name: "Refresh picks" }).click();
+	await page.getByText(/new picks? at the top/).waitFor();
+	assert.equal(await page.locator("article img").count(), 0);
+	const fresh = await cards.first().getAttribute("href");
+	assert.ok(fresh.includes("example00"));
+	await page.reload();
+	await cards.first().waitFor();
+	assert.equal(await cards.first().getAttribute("href"), fresh);
+	assert.equal(await page.locator("article img").count(), 0);
+	await page.getByRole("button", { name: "Settings", exact: true }).click();
 	page.once("dialog", (dialog) => dialog.accept());
 	await page.getByText("Delete data").click();
 	await page.getByText("Local data deleted").waitFor();

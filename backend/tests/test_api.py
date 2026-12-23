@@ -120,3 +120,62 @@ def test_reimport_reuses_model_but_updates_changed_metadata(client, monkeypatch)
     assert len(calls) == 2
     assert "Revised ocean title" in client.post("/export").text
     assert client.post("/state").json()["stats"]["events"] == 10
+
+
+def test_refresh_picks_reuses_catalogue_then_reports_cooldown(client, monkeypatch):
+    from sift import api
+
+    post = client.post
+    items = [
+        dict(
+            id=f"example00{i:02}",
+            title=title,
+            creator=f"Club {i}",
+            language="en",
+        )
+        for i, title in enumerate(
+            [
+                "Pottery glazing",
+                "Jazz improvisation",
+                "Medieval castles",
+                "How dolphins swim",
+                "Atmospheric optics",
+                "Bread recipes",
+                "The space race",
+                "Ancient Roman roads",
+                "Violin tuning",
+                "Solar panels",
+                "Knitting socks",
+                "Folding paper cranes",
+                "Car repairs",
+                "Garden design",
+                "Learning Spanish",
+            ]
+        )
+    ]
+    assert post("/catalogue", json=items).json()["added"] == 15
+    calls = []
+
+    def lookup(db, search, client, progress):
+        calls.append(search.personal)
+        db.execute(
+            "INSERT INTO candidates VALUES('extra000000','Chess puzzle','Puzzles','community',NULL,'en')"
+        )
+        return dict(found=1, issues=["YouTube metadata"])
+
+    monkeypatch.setattr(api, "discover", lookup)
+
+    def refill():
+        return post("/discover", json={"personal": True})
+
+    assert refill().json() == {"added": 15, "local": True}
+    assert not calls
+    assert post("/state").json()["remaining"] == 8
+    assert refill().json()["added"] == 1
+    state = post("/state").json()
+    assert state["remaining"] == 7 and 0 < state["cooldown"] <= 20
+    assert len(state["feed"]) == 15
+    assert state["feed"][0]["id"] == "extra000000"
+    assert refill().status_code == 429
+    assert calls == [True]
+    assert post("/state").json()["feed"] == state["feed"]

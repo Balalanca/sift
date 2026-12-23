@@ -45,6 +45,7 @@ class Public:
         self.start = time.monotonic()
         self.budget = 24
         self.disabled: set[str] = set()
+        self.metadata_failures = 0
 
     def read(self, url: str, /, **params: Any) -> dict:
         if url not in (WIKI, DATA, HN, POPULAR, OEMBED):
@@ -74,7 +75,16 @@ class Public:
                 follow_redirects=False,
             ) as response:
                 if url == OEMBED and response.status_code in (400, 401, 404):
+                    self.pending.append((key, '{"unavailable":true}', now + 86400))
+                    self.metadata_failures = 0
                     return {"unavailable": True}
+                if url == OEMBED and response.status_code == 403:
+                    # Do not retry a refused resource on the next manual refresh.
+                    # Unknown playback status must not mark a saved video unavailable.
+                    self.pending.append((key, '{"refused":true}', now + 86400))
+                    self.disabled.add(url)
+                    self.issues.add("YouTube declined a video check")
+                    return {}
                 response.raise_for_status()
                 data = bytearray()
                 for chunk in response.iter_bytes():
@@ -91,8 +101,10 @@ class Public:
                         now + (86400 if url in (HN, POPULAR) else 604800),
                     )
                 )
+                if url == OEMBED:
+                    self.metadata_failures = 0
                 return payload
-        except (httpx.HTTPError, ValueError, RecursionError):
+        except (httpx.HTTPError, ValueError, RecursionError) as exc:
             self.issues.add(
                 {
                     WIKI: "Wikipedia",
@@ -102,6 +114,19 @@ class Public:
                     OEMBED: "YouTube metadata",
                 }[url]
             )
+            # Skip an isolated transport or server failure. Stop immediately
+            # on access denials, rate limits and provider backoff instructions.
+            if url == OEMBED:
+                self.metadata_failures += 1
+                if self.metadata_failures < 2 and (
+                    isinstance(exc, httpx.TransportError)
+                    or (
+                        isinstance(exc, httpx.HTTPStatusError)
+                        and exc.response.status_code >= 500
+                        and "retry-after" not in exc.response.headers
+                    )
+                ):
+                    return {}
             if url != POPULAR:
                 self.disabled.add(url)
             return {}
@@ -369,7 +394,10 @@ def discover(
     epoch = int(time.time() // 86400 - rng.randint(1, 3650)) * 86400
     if request.personal:
         public.budget = 85
-        pools.append(shortlist(public, seen, progress))
+        from threadpoolctl import threadpool_limits
+
+        with threadpool_limits(limits=1):
+            pools.append(shortlist(public, seen, progress))
         public.start = time.monotonic()
         public.budget = 65
     else:

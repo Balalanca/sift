@@ -35,7 +35,7 @@ def test_no_artist_promoted_from_unrelated_cluster():
     assert root["label"] == "Chess" and root["children"][0]["label"] == "Openings"
     rows.extend(event(i, "The history of pottery", age=i) for i in range(10, 13))
     big, small = build_atlas(rows, NOW)
-    assert big["featured"] and not small["featured"]
+    assert big["support"] > small["support"]
 
 
 def test_english_only():

@@ -1,7 +1,6 @@
 export type Topic = {
 	label: string;
 	children?: Topic[];
-	featured?: boolean;
 	videos?: number;
 	days?: number;
 	strength: number;
@@ -15,15 +14,7 @@ export type Topic = {
 	lastDays?: number;
 	spanDays?: number;
 };
-const palette = [
-	"#44ffae",
-	"#ff566c",
-	"#54dfff",
-	"#ffb65c",
-	"#c788ff",
-	"#ff87d8",
-	"#b8f754",
-];
+const palette = ["#eccb88", "#a1d9bd", "#8dc7be", "#d7bb81", "#84bca7"];
 const ns = "http://www.w3.org/2000/svg";
 function shape<K extends keyof SVGElementTagNameMap>(
 	tag: K,
@@ -33,128 +24,65 @@ function shape<K extends keyof SVGElementTagNameMap>(
 	for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
 	return node;
 }
-function glass(svg: SVGSVGElement) {
+function dial(svg: SVGSVGElement) {
 	const defs = shape("defs", {});
-	function radial(
-		id: string,
-		stops: [number, string, number][],
-		fx = "50%",
-		fy = "50%",
-	) {
-		const gradient = shape("radialGradient", { id, fx, fy });
-		for (const [offset, color, opacity] of stops)
-			gradient.append(
+	for (const [i, tone] of palette.entries()) {
+		const grad = shape("radialGradient", {
+			id: `jade-${i}`,
+			cx: "40%",
+			cy: "30%",
+			r: "76%",
+		});
+		for (const [offset, color, opacity] of [
+			[0, tone, 0.22],
+			[0.65, "#1b584b", 0.57],
+			[0.94, "#10372f", 0.86],
+			[1, tone, 0.23],
+		] as const)
+			grad.append(
 				shape("stop", { offset, "stop-color": color, "stop-opacity": opacity }),
 			);
-		defs.append(gradient);
-	}
-	radial("shell", [
-		[0, "#151330", 0.18],
-		[0.66, "#241333", 0.38],
-		[0.76, "#3c2a52", 0.53],
-		[0.86, "#fff0ff", 0.17],
-		[0.95, "#ffdbeb", 0.52],
-		[1, "#fff7fa", 0.88],
-	]);
-	radial("pearl", [
-		[0, "#ffffff", 0.99],
-		[0.28, "#ffffff", 0.89],
-		[1, "#ffffff", 0],
-	]);
-	for (const [index, color] of palette.entries()) {
-		radial(
-			`plasma-${index}`,
-			[
-				[0, "#ffffff", 0.79],
-				[0.22, color, 0.94],
-				[0.6, color, 0.62],
-				[0.88, color, 0.83],
-				[1, "#fffaff", 0.83],
-			],
-			"28%",
-			"19%",
-		);
-		radial(`bloom-${index}`, [
-			[0, color, 0.58],
-			[0.58, color, 0.27],
-			[0.78, color, 0.105],
-			[1, color, 0],
-		]);
-		const orb = shape("g", { id: `orb-${index}` });
-		orb.append(
-			shape("ellipse", { rx: 145, ry: 145, fill: `url(#bloom-${index})` }),
-			shape("ellipse", {
-				rx: 70,
-				ry: 70,
-				fill: `url(#plasma-${index})`,
-				stroke: color,
-				"stroke-width": 2,
-			}),
-			shape("path", {
-				d: [
-					"M-64 -18 Q-35 -22 -12 -3 Q-4 -2 -1 -11 T34 -56 Q11 -24 7 -5 Q-1 6 13 61 Q-3 49 -6 15 Q-16 -5 -64 -18",
-					"M-45 -30 Q-14 -57 14 -35 T40 12 Q23 56 -18 36 T-45 -30",
-					"M-64 -25 Q-25 -5 3 -8 T64 19 Q33 1 5 5 T-64 -25",
-				][index % 3],
-				fill: "#edffff",
-				opacity: index % 3 === 1 ? 0.12 : 0.46,
-			}),
-			shape("path", {
-				d: "M-42 -46 C-20 -37 2 -46 13 -20 S4 33 37 45 Q-3 32 -2 0 T-42 -46",
-				fill: "#fcffff",
-				opacity: index % 3 === 2 ? 0.04 : 0.19,
-			}),
-			shape("path", {
-				d: "M-50 37 Q-8 73 43 41",
-				stroke: color,
-				fill: "none",
-				"stroke-width": 4,
-				opacity: 0.6,
-			}),
-			shape("path", {
-				d: "M-74 -47 A88 88 0 0 1 19 -86",
-				stroke: "#fffaff",
-				"stroke-width": 3,
-				opacity: 0.49,
-				fill: "none",
-			}),
-			shape("ellipse", {
-				cx: -53,
-				cy: -62,
-				rx: 35,
-				ry: 21,
-				transform: "rotate(-38 -53 -62)",
-				fill: "url(#pearl)",
-			}),
-			shape("ellipse", {
-				cx: -50,
-				cy: -65,
-				rx: 9,
-				ry: 7,
-				fill: "#ffffff",
-				opacity: 0.9,
-			}),
-			shape("ellipse", {
-				cx: -34,
-				cy: -74,
-				rx: 4,
-				ry: 4,
-				fill: "#ffffff",
-				opacity: 0.8,
-			}),
-			shape("ellipse", {
-				cx: 43,
-				cy: 77,
-				rx: 28,
-				ry: 8,
-				transform: "rotate(-31 43 77)",
-				fill: "url(#pearl)",
-				opacity: 0.58,
-			}),
-		);
-		defs.append(orb);
+		defs.append(grad);
 	}
 	svg.append(defs);
+}
+// The inner scale is decorative. Only disc area represents view count.
+function bezel(
+	group: SVGGElement,
+	x: number,
+	y: number,
+	r: number,
+	color: string,
+) {
+	if (r < 34) return;
+	const ring = shape("ellipse", {
+		cx: x,
+		cy: y,
+		rx: r - 4,
+		ry: r - 4,
+		fill: "none",
+		stroke: color,
+		opacity: 0.36,
+		"stroke-width": 0.65,
+		"pointer-events": "none",
+	});
+	group.append(ring);
+	if (r > 52) {
+		const ticks = shape("ellipse", {
+			cx: x,
+			cy: y,
+			rx: r - 2.2,
+			ry: r - 2.2,
+			fill: "none",
+			stroke: color,
+			opacity: 0.65,
+			"stroke-width": 2.5,
+			"stroke-dasharray": "0.16 0.84",
+			pathLength: 60,
+			"pointer-events": "none",
+		});
+		group.append(ticks);
+	}
 }
 
 type Disc = { x: number; y: number; r: number; topic: Topic };
@@ -166,9 +94,9 @@ function pack(items: Topic[], width: number, height: number): Disc[] {
 		right = 0,
 		top = 0,
 		bottom = 0;
-	const peak = Math.max(0.01, ...items.map((t) => t.strength));
-	for (const topic of items) {
-		const r = 28 + 55 * Math.sqrt(topic.strength / peak);
+	const peak = Math.max(0.01, ...items.map((t) => t.support));
+	for (const topic of [...items].sort((a, b) => b.support - a.support)) {
+		const r = Math.max(19, 83 * Math.sqrt(topic.support / peak));
 		let x = 0,
 			y = 0,
 			best = Infinity;
@@ -219,7 +147,7 @@ export function atlas(topics: Topic[]) {
 	}
 	const picker = document.createElement("select");
 	picker.ariaLabel = "Focus an interest";
-	picker.add(new Option("Your strongest interests", ""));
+	picker.add(new Option("All interests", ""));
 	const svg = shape("svg", {
 		viewBox: "0 0 370 316",
 		role: "group",
@@ -236,9 +164,9 @@ export function atlas(topics: Topic[]) {
 	info.setAttribute("aria-live", "polite");
 	const trend = document.createElement("div");
 	trend.className = "trend";
-	tools.append(legend, back);
-	box.append(picker, svg, tools, info, trend);
-	const roots = topics.filter((t) => t.featured !== false);
+	tools.append(picker, back);
+	box.append(tools, svg, legend, info, trend);
+
 	for (const [i, t] of topics.entries()) {
 		picker.add(new Option(t.label, String(i)));
 		for (const [j, c] of (t.children ?? []).entries())
@@ -252,7 +180,7 @@ export function atlas(topics: Topic[]) {
 				: t.lastDays === 0
 					? " · Today"
 					: ` · ${t.lastDays}d ago`;
-		info.textContent = `${t.label} · ${t.videos ?? t.support} videos${days}${recent}`;
+		info.textContent = `${t.label} · ${t.support} views · ${t.videos ?? t.support} videos${days}${recent}`;
 		const months = Object.entries(t.months ?? {}).slice(-12);
 		const peak = Math.max(1, ...months.map(([, v]) => v));
 		trend.replaceChildren();
@@ -268,17 +196,22 @@ export function atlas(topics: Topic[]) {
 		const selected = picker.value;
 		const [parent, child] = selected.split(".").map(Number);
 		const active = selected ? topics[parent] : undefined;
-		const visible = active ? [active] : roots.length ? roots : topics;
+		const visible = active ? [active] : topics;
+		const height = Math.max(316, Math.round(100 * Math.sqrt(visible.length)));
+		svg.setAttribute("viewBox", `0 0 370 ${height}`);
+		svg.style.aspectRatio = `370 / ${height}`;
 		back.disabled = !active;
+		back.hidden = !active;
 		legend.textContent = active
-			? "Select a smaller cell for details."
-			: "Size reflects recent activity.";
-		info.textContent =
-			"Select a subject. Smaller cells show recurring subtopics, artists or channels.";
+			? "Select Overview to see all interests."
+			: "Bubble area follows view count.";
+		info.textContent = "Select any circle to explore its activity.";
 		trend.replaceChildren();
 		if (active) describe(active.children?.[child] ?? active);
+		info.className = "map-info";
+		legend.className = "map-key";
 		svg.replaceChildren();
-		glass(svg);
+		dial(svg);
 		function label(
 			parentNode: SVGGElement,
 			text: string,
@@ -296,9 +229,13 @@ export function atlas(topics: Topic[]) {
 			node.style.fontSize = `${size}px`;
 			node.textContent = text;
 			parentNode.append(node);
-			const max = Math.floor(width / (size * 0.56));
-			if (text.length > max && max >= 4)
+			const max = Math.max(2, Math.floor(width / (size * 0.46)));
+			if (text.length > max)
 				node.textContent = `${text.slice(0, max - 1).trimEnd()}…`;
+			if ((node.textContent?.length ?? 0) * size * 0.62 > width) {
+				node.setAttribute("textLength", String(width));
+				node.setAttribute("lengthAdjust", "spacingAndGlyphs");
+			}
 		}
 		function hit(
 			g: SVGGElement,
@@ -308,12 +245,13 @@ export function atlas(topics: Topic[]) {
 			r: number,
 			key: string,
 			color: string,
+			tint: number,
 		) {
 			const c = shape("circle", {
 				cx: x,
 				cy: y,
 				r,
-				fill: "url(#shell)",
+				fill: `url(#jade-${tint})`,
 				role: "button",
 				tabindex: 0,
 				"aria-label": t.label,
@@ -321,7 +259,7 @@ export function atlas(topics: Topic[]) {
 			});
 			c.style.stroke = color;
 			const title = shape("title", {});
-			title.textContent = t.label;
+			title.textContent = `${t.label} · ${t.support} views`;
 			c.append(title);
 			function choose() {
 				picker.value = key;
@@ -329,6 +267,18 @@ export function atlas(topics: Topic[]) {
 				svg
 					.querySelector<SVGCircleElement>("circle[aria-pressed=true]")
 					?.focus({ preventScroll: true });
+			}
+			if (!active) {
+				const summary = () => {
+					legend.textContent = `${t.label} · ${t.support} views`;
+				};
+				const reset = () => {
+					legend.textContent = "Bubble area follows view count.";
+				};
+				c.onmouseenter = summary;
+				c.onfocus = summary;
+				c.onmouseleave = reset;
+				c.onblur = reset;
 			}
 			c.onclick = choose;
 			c.onkeydown = (e) => {
@@ -339,80 +289,65 @@ export function atlas(topics: Topic[]) {
 			};
 			g.append(c);
 		}
-		for (const disc of pack(visible, 342, 288)) {
+		for (const disc of pack(visible, 342, height - 28)) {
 			const t = disc.topic;
 			const i = topics.indexOf(t),
 				tint = i % palette.length,
 				color = palette[tint];
 			const x = 185 + disc.x,
-				y = 158 + disc.y,
+				y = height / 2 + disc.y,
 				r = disc.r;
 			const group = shape("g", { class: "family" });
 			svg.append(group);
-			group.append(
-				shape("ellipse", {
-					cx: x,
-					cy: y,
-					rx: r * 1.3,
-					ry: r * 1.3,
-					fill: `url(#bloom-${tint})`,
-					"pointer-events": "none",
-				}),
-			);
-			hit(group, t, x, y, r, String(i), color);
+			hit(group, t, x, y, r, String(i), color, tint);
+			bezel(group, x, y, r, color);
 			const children = t.children ?? [];
-			if (!children.length) {
-				group.append(
-					shape("use", {
-						href: `#orb-${tint}`,
-						transform: `translate(${x} ${y}) scale(${r / 100})`,
-					}),
-				);
-			} else {
-				group.append(
-					shape("ellipse", {
-						cx: x,
-						cy: y,
-						rx: r * 0.88,
-						ry: r * 0.88,
-						fill: color,
-						opacity: 0.12,
-						"pointer-events": "none",
-					}),
-				);
-			}
-			const font = active ? 18 : Math.max(11, Math.min(16, r * 0.22));
+			const font = active ? 19 : Math.max(10, Math.min(17, r * 0.28));
 			const words = t.label.split(" ");
 			const lines =
-				words.length === 2 && t.label.length * font * 0.56 > r * 1.35
-					? words
+				words.length >= 2 && t.label.length * font * 0.56 > r * 1.35
+					? [words[0], words.slice(1).join(" ")]
 					: [t.label];
-			const baseline = y - (children.length ? r * 0.46 : 0);
+			const count = !children.length && r >= 39;
+			const baseline = y - (children.length ? r * 0.43 : count ? 7 : 0);
+			if (count)
+				label(
+					group,
+					`${String(t.support)} views`,
+					x,
+					y + (font * lines.length) / 2 + 6,
+					1.5 * r,
+					Math.min(12, r * 0.25),
+				);
 			for (const [k, s] of lines.entries()) {
 				label(
 					group,
 					s,
 					x,
 					baseline + (k - (lines.length - 1) / 2) * (font + 1),
-					1.53 * r,
+					(children.length ? 1.57 : 1.85) * r,
 					font,
 				);
 			}
 			if (!children.length) continue;
 			const inner = pack(children, r * 1.32, r * 0.83);
-			for (const [j, d] of inner.entries()) {
+			for (const d of inner) {
+				const j = children.indexOf(d.topic);
 				const cx = x + d.x,
 					cy = y + r * 0.19 + d.y;
 				const cr = Math.min(d.r, r * 0.32);
 				const g = shape("g", { class: "satellite" });
 				group.append(g);
-				hit(g, d.topic, cx, cy, cr, `${i}.${j}`, color);
-				g.append(
-					shape("use", {
-						href: `#orb-${tint}`,
-						transform: `translate(${cx} ${cy}) scale(${cr / 100})`,
-					}),
-				);
+				hit(g, d.topic, cx, cy, cr, `${i}.${j}`, color, tint);
+				if (!active && cr >= 12)
+					label(
+						g,
+						String(d.topic.support),
+						cx,
+						cy,
+						1.56 * cr,
+						Math.min(12, cr * 0.75),
+					);
 				if (active && cr >= 17)
 					label(g, d.topic.label, cx, cy, 1.9 * cr, Math.min(13, cr * 0.43));
 			}

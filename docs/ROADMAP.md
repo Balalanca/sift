@@ -9,6 +9,10 @@ The [0.5.0 Windows preview](https://github.com/Balalanca/sift/releases/tag/v0.5.
 
 0.5.2 limits learning and discovery to English titles and groups repeated topics into an adaptive Atlas. Evaluate missing topics, ambiguous words, genre coverage and title language errors using synthetic cases and local review.
 
+0.5.3 displays all supported subjects and adds a personal refresh with a local-only alternative. Check quality across repeated refills and track how frequently the source can supply enough distinct creators.
+
+0.5.4 revises navigation and feedback, records refused metadata requests briefly and expands the packaged workflow checks.
+
 **Remaining external acceptance work**
 
 1. Reload the installed unpacked extension after upgrading, verify the displayed version and follow [the private trial](COMPARISON.md). Check actual relevance, unfamiliar creators and repetition. Keep all personal history out of Git.

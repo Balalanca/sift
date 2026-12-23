@@ -10,7 +10,7 @@ extension = Path("extension/dist")
 version = json.loads((extension / "manifest.json").read_text(encoding="utf-8"))[
     "version"
 ]
-if version != "0.5.2":
+if version != "0.5.4":
     raise ValueError("Check the version in the Windows build scripts")
 prefix = f"Sift-{version}"
 portable = root / f"{prefix}.zip"
@@ -21,6 +21,7 @@ allowed = {
     "popup.html",
     "privacy.html",
     "youtube.png",
+    "sift.png",
     "popup.css",
     "popup.js",
     "content.js",

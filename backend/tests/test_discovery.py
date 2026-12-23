@@ -248,3 +248,69 @@ def test_personal_shortlist_keeps_history_off_network(tmp_path, monkeypatch):
             for url in sent
         )
         assert "bbbbbbbbbbb" in next(url for url in sent if "oembed" in url)
+
+
+def test_partial_refill_preserves_eligible_picks_without_counting_twice(tmp_path):
+    with database(tmp_path / "partial") as db:
+        for i, creator in enumerate(["One", "Two", "Three", "Two", "Four"]):
+            db.execute(
+                "INSERT INTO candidates VALUES(?,?,?,'community',NULL,'en')",
+                (str(i), "Chess lesson", creator),
+            )
+            db.execute(
+                "INSERT INTO impressions(batch,video,reason) VALUES(?,?,'r')",
+                (1 if i < 3 else 2, str(i)),
+            )
+        db.execute("INSERT INTO actions(video,kind) VALUES('2','reject')")
+        assert [c["id"] for c in available(db, True)] == ["3", "4", "0"]
+        assert not available(db)
+    with database(tmp_path / "partial") as db:
+        assert [c["latest"] for c in available(db, True)] == [1, 1, 0]
+        assert db.execute("SELECT COUNT(*) FROM impressions").fetchone()[0] == 5
+
+
+@pytest.mark.parametrize(
+    "statuses,expected",
+    [([502, 200, 200], 2), ([503, 502, 200], 0), ([429, 200], 0), ([403, 200], 0)],
+)
+def test_verification_backoff(tmp_path, statuses, expected):
+    from sift.discovery import metadata
+
+    responses = iter(statuses)
+
+    def respond(request):
+        return httpx.Response(next(responses), json={"author_name": "Example"})
+
+    with (
+        database(tmp_path / "test") as db,
+        httpx.Client(transport=httpx.MockTransport(respond)) as client,
+    ):
+        public = Public(client, db)
+        found = [
+            metadata(public, str(i) * 11).get("author_name")
+            for i in range(len(statuses))
+        ]
+        assert found.count("Example") == expected
+        assert public.calls == (1 if statuses[0] < 500 else 2 if not expected else 3)
+
+
+def test_refused_video_not_retried_or_marked_unavailable(tmp_path):
+    from sift.discovery import metadata
+
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        return httpx.Response(403)
+
+    with (
+        database(tmp_path / "test") as db,
+        httpx.Client(transport=httpx.MockTransport(respond)) as client,
+    ):
+        public = Public(client, db)
+        assert not metadata(public, "aaaaaaaaaaa")
+        assert public.disabled
+        public.persist()
+        following = Public(client, db)
+        assert metadata(following, "aaaaaaaaaaa") == {"refused": True}
+        assert len(calls) == 1

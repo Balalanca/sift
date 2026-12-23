@@ -12,8 +12,10 @@ type Video = {
 	checked?: string;
 	source?: string;
 	story?: string;
+	latest?: number;
 };
 type State = {
+	engine_version?: string;
 	graph: boolean;
 	last_actions: (Video & { kind: string; created: string })[];
 	outcomes: { kind: string; total: number }[];
@@ -56,6 +58,7 @@ type State = {
 		catalogue_size: number;
 	};
 	remaining: number;
+	cooldown?: number;
 	catalogue: number;
 	sample: number;
 	total: number;
@@ -93,6 +96,7 @@ async function run(task: () => Promise<string>, undo?: () => void) {
 	try {
 		const result = await task();
 		state = await call("state");
+		retryAt = Date.now() + (state.cooldown ?? 0) * 1000;
 		connection.textContent = "●  Local engine";
 		notice.textContent = result;
 		if (undo && result === "Updated locally")
@@ -131,7 +135,12 @@ function action(v: Video, kind: string, expected?: string) {
 // The model can produce a high similarity for an ambiguous title. Only
 // name a topic when the card itself provides supporting words.
 function evidence(v: Video) {
-	const words = new Set(v.title.toLowerCase().match(/[\p{L}\p{M}]+/gu) ?? []);
+	const phrase = (s: string) =>
+		s
+			.toLowerCase()
+			.match(/[\p{L}\p{M}\p{N}]+/gu)
+			?.join(" ") ?? "";
+	const title = ` ${phrase(v.title)} `;
 	const ignored = new Set([
 		"other",
 		"this",
@@ -177,7 +186,8 @@ function evidence(v: Video) {
 	for (const t of state.interests ?? []) {
 		if (t.support < 2 || t.state === "Provisional") continue;
 		for (const term of t.label.toLowerCase().split(" · ")) {
-			if (term.length >= 4 && !ignored.has(term) && words.has(term))
+			const key = phrase(term);
+			if (key.length >= 4 && !ignored.has(key) && title.includes(` ${key} `))
 				hits.add(term);
 		}
 	}
@@ -248,7 +258,7 @@ function card(v: Video) {
 		["undo", "Undo"],
 	])
 		menu.add(new Option(name, key));
-	menu.style.width = "78px";
+
 	menu.onchange = () => {
 		if (menu.value) action(v, menu.value);
 		menu.selectedIndex = 0;
@@ -270,16 +280,17 @@ function card(v: Video) {
 			),
 		);
 	if (v.story && /^\d+$/.test(v.story)) {
-		const source = element("a", "Community submission ↗");
+		const source = element("a", "Source ↗");
+		source.ariaLabel = "Community submission (opens a new tab)";
 		source.href = `https://news.ycombinator.com/item?id=${v.story}`;
 		source.rel = "noreferrer";
 		source.target = "_blank";
-		item.append(source);
+		item.querySelector("p")?.append(source);
 	}
 	item.append(row);
 	return item;
 }
-function slider(defer = false) {
+function slider(defer = false, target = main) {
 	const name = element("label", "Exploration");
 	const value = element("strong", `${state.settings.exploration}%`);
 
@@ -302,7 +313,7 @@ function slider(defer = false) {
 			});
 	const scale = element("div", "", "scale");
 	scale.append(name, input, value);
-	main.append(scale);
+	target.append(scale);
 	return input;
 }
 function importer() {
@@ -680,7 +691,7 @@ function settings() {
 			),
 			element(
 				"small",
-				"Your feedback updates the interest map between builds. Rebuild to refresh age-based weights.",
+				"Ratings guide ranking. Rebuild to update topic recency from your import.",
 			),
 		);
 		main.append(model);
@@ -792,20 +803,22 @@ function settings() {
 			`${state.sample} of ${state.total} distinct English history titles modelled · ${state.catalogue} catalogue entries`,
 		),
 	);
-	main.append(element("h2", "Discovery preferences"));
-	const intensity = slider(true);
+	const preferences = element("section", "", "preferences");
+	reports.before(preferences);
+	preferences.append(element("h2", "Discovery preferences"));
+	const intensity = slider(true, preferences);
 	const s = state.settings;
 	const shorts = element("input");
 	shorts.type = "checkbox";
 	shorts.checked = s.shorts;
-	const check = element("label", "Include short videos ");
-	check.append(shorts);
+	const check = element("label");
+	check.append(shorts, " Include short videos");
 	const thumbnails = element("input");
 	thumbnails.type = "checkbox";
 	thumbnails.checked = s.thumbnails !== false;
 	const pictures = element("label");
 	pictures.append(thumbnails, " Load thumbnails from YouTube");
-	main.append(
+	preferences.append(
 		check,
 		pictures,
 		element(
@@ -819,17 +832,17 @@ function settings() {
 		input.type = "text";
 		input.value = value;
 		label.append(input);
-		main.append(label);
+		preferences.append(label);
 		return input;
 	}
-	main.append(
+	preferences.append(
 		element(
 			"small",
 			"Only English titles are used for learning and recommendations. Your full import stays on this device.",
 		),
 	);
 	const suppress = field("Hide title phrases, separated by commas", s.suppress);
-	main.append(
+	preferences.append(
 		button(
 			"Save preferences",
 			() =>
@@ -849,7 +862,7 @@ function settings() {
 	);
 	for (const v of state.blocks)
 		main.append(button(`Unblock ${v.creator}`, () => action(v, "unblock")));
-	const controls = element("section");
+	const controls = element("section", "", "data-controls");
 	if (state.metrics) {
 		const m = state.metrics;
 		const report = element("section");
@@ -870,7 +883,7 @@ function settings() {
 		element("h2", "Local data"),
 		element(
 			"p",
-			`Sift 0.5.0 · Community search available on request. YouTube Data API gateway ${state.gateway ? "configured" : "disconnected"}.`,
+			`Sift ${state.engine_version ?? "preview"} · Community search available on request. YouTube Data API gateway ${state.gateway ? "configured" : "disconnected"}.`,
 		),
 		button("Rebuild", () =>
 			run(async () => {
@@ -991,59 +1004,81 @@ function watchlist() {
 	main.append(filter, check, count, list, more);
 	draw();
 }
-function personalized() {
-	const panel = element("section", "", "personal");
-	const starter = state.feed.every((v) => v.source === "starter");
+let retryAt = 0;
+function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 	const find = button(
-		"Find matches",
+		"Refresh picks",
 		() =>
 			run(async () => {
-				const timer = setInterval(
-					() =>
-						call<{ stage: string }>("progress")
-							.then((p) => {
-								if (busy && p.stage !== "Idle") notice.textContent = p.stage;
-							})
-							.catch(() => {}),
-					1000,
-				);
+				notice.textContent = "Checking your catalogue…";
+				let pending = true;
+				const timer = setInterval(() => {
+					void call<{ stage: string }>("progress")
+						.then((p) => {
+							if (pending && p.stage !== "Idle") notice.textContent = p.stage;
+						})
+						.catch(() => {});
+				}, 1000);
 				try {
 					const result = await call<{
-						found: number;
 						added: number;
-						issues: string[];
+						issues?: string[];
+						local?: boolean;
 					}>("discover", { personal: true });
 					exhausted = !result.added;
-					return result.added
-						? `${result.added} picks · ${result.found} new videos verified`
-						: result.issues?.length
-							? "Could not verify links. Try again later."
-							: "No new matches. Try a topic in Search YouTube.";
+					const issue = result.issues
+						?.map((x) =>
+							x === "YouTube metadata"
+								? "YouTube metadata was unavailable"
+								: x === "HN index"
+									? "The public index was unavailable"
+									: x,
+						)
+						.join(", ");
+					if (!result.added)
+						return `${
+							issue ? `Refresh incomplete. ${issue}.` : "No new matches found."
+						}${state.feed.length ? " Kept your existing picks." : " Try a public topic below."}`;
+					return (
+						result.added +
+						(result.added === 1 ? " new pick" : " new picks") +
+						" at the top." +
+						(issue ? ` Some checks failed (${issue}).` : "")
+					);
 				} finally {
+					pending = false;
 					clearInterval(timer);
 				}
 			}),
 		"primary",
 	);
-	find.disabled = !state.remaining;
-	const row = element("div", "", "row");
-	row.append(
-		element(
-			"strong",
-			starter ? "Find your first matches" : "New personal picks",
-		),
-		find,
-	);
-	panel.append(
+	local.className = "";
+	local.textContent = "Local only";
+	local.title = "Rank unseen videos already on this device";
+	row.append(find);
+	const options = element("div", "", "row refill-options");
+	const status = element("small");
+	options.append(status, local);
+	main.append(
 		row,
 		element(
 			"small",
-			find.disabled
-				? "Online lookups reset at midnight UTC."
-				: "Matched locally. YouTube checks selected IDs, which may reveal interests.",
+			"YouTube may check selected video IDs, which can reveal interests.",
 		),
+		options,
 	);
-	return panel;
+	function countdown() {
+		const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
+		find.disabled = !state.remaining || seconds > 0;
+		status.textContent = !state.remaining
+			? "Online limit reached. Resets at midnight UTC."
+			: seconds
+				? `Ready in ${seconds}s`
+				: `${state.remaining} online refills left today (UTC)`;
+		if (seconds && state.remaining && find.isConnected)
+			setTimeout(countdown, 1000);
+	}
+	countdown();
 }
 function render() {
 	main.replaceChildren();
@@ -1102,14 +1137,14 @@ function render() {
 	const row = element("div", "", "row");
 	const personal = state.stats.events > 0 && state.sample > 0;
 	const starter = personal && state.feed.every((v) => v.source === "starter");
-	row.append(element("h1", personal ? "For you" : "Your selection"), refresh);
-	if (personal) {
-		refresh.textContent = "Refresh local";
-		refresh.title = "Rank unseen videos already in your catalogue";
+	row.append(element("h1", personal ? "For you" : "Your selection"));
+	if (personal) personalRefresh(row, refresh);
+	else {
+		row.append(refresh);
+		main.append(row);
 	}
-	main.append(row);
 	slider();
-	if (personal && (starter || exhausted)) main.append(personalized());
+
 	if (!personal && (exhausted || !state.feed.length)) {
 		const help = element("section", "", "refill");
 		help.append(
@@ -1145,7 +1180,7 @@ function render() {
 		main.append(sample);
 		return;
 	}
-	if (personal && !exhausted && !starter) main.append(personalized());
+
 	main.append(
 		element(
 			"small",
@@ -1161,7 +1196,10 @@ function render() {
 						? 1
 						: 0,
 			}))
-			.sort((a, b) => b.priority - a.priority)
+			.sort(
+				(a, b) =>
+					(b.v.latest ?? 1) - (a.v.latest ?? 1) || b.priority - a.priority,
+			)
 			.map(({ v }) => card(v)),
 	);
 }

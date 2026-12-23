@@ -1,4 +1,14 @@
 # Development log
+## 0.5.4 interface and recovery
+The green and gold popup uses an original Sift toolbar mark. Discover puts personal refresh first and keeps the local-only path accessible. The Atlas shows nested activity in a single view with selectable subjects, hover and keyboard details, and Overview. Settings puts preferences above reports. The installed engine supplies its version. A refused YouTube metadata request ends the current lookup and the public cache remembers that link for one day without marking saved videos unplayable.
+
+38 Python tests and the expanded packaged Chromium workflow passed. The latter imported a synthetic catalogue, exercised refresh with local inventory, confirmed thumbnail settings, checked persistence after reopening, and exercised feedback, Watchlist, export and deletion with a disposable profile. A signed-out YouTube check found one feedback bar and creator information. External providers can decline requests. A refusal does not establish whether playback will work.
+
+## 0.5.3 functional checks
+The Atlas now shows all supported subjects. Area uses recorded view counts, with a minimum radius for small targets. Takeout history does not measure watch duration. Refresh picks checks for a full local pool before using the public index. Local only never requests discovery. Partial refills keep a bounded window of earlier eligible suggestions, with no synthetic impressions. The provider adapter skips isolated transport and server failures and stops on denials, rate limiting, backoff instructions or consecutive failures.
+
+37 backend and 14 Node tests passed locally, plus the Worker simulation, responsive popup checks with 15 subjects, offline preview and isolated packaged Chromium smoke. The tests cover cooldown, local reuse, partial refill, reopen, duplicate creators and provider failure. They do not measure personal satisfaction or guarantee availability.
+
 ## 0.5.2 English discovery and nested Atlas
 Display labels now come from a vocabulary of subjects and genres. Retrieval clusters still guide ranking. Each parent needs three distinct videos across two dates. The overview includes subjects at or above mean recency-weighted strength with a 45-day half-life. The picker includes quieter subjects. Subtopics, credited artists and recurring channels require two distinct videos across two dates in the last 30 days. Unrecognized genres can leave artists absent. English language tags and title estimates cannot establish spoken language. Raw imports remain available.
 

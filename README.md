@@ -7,13 +7,13 @@ Sift is a local-first YouTube discovery experiment for Windows. It learns separa
 
 <img src="docs/discover-dev.png" alt="Discover showing two synthetic video recommendations" width="320"> <img src="docs/atlas-dev.png" alt="Interest Atlas with nested synthetic topics" width="320">
 
-These development examples use synthetic data. The nested Atlas requires 0.5.2. The [0.5.0 prerelease](https://github.com/Balalanca/sift/releases/tag/v0.5.0-preview) includes Watchlist filtering, a text-only option, separate search tabs and the revised Atlas.
+These development examples use synthetic data. The 0.5.4 interface shows every supported subject. Bubble area reflects view count with a minimum size for small interests.
 
 ## What works locally
 
 * Import JSON watch history or a supported Takeout ZIP. Repeat imports merge events.
 * Explore an Atlas of related interests and their monthly activity. Save, rate, undo or block directly from the popup. The YouTube integration uses explicit feedback only.
-* In 0.5.1, **Find matches** scores public video links against your history locally. Only shortlisted public IDs go to YouTube for metadata checks. These IDs can suggest interests. **Refresh local** uses unseen catalogue entries without network discovery.
+* **Refresh picks** scores public video links against your history locally. Only shortlisted public IDs go to YouTube for metadata checks. These IDs can suggest interests. **Local only** uses unseen catalogue entries without network discovery.
 * Rank the starter collection, import independent JSON catalogues or choose **Find more videos online** to search community submissions. It uses public links and verifies creator metadata with YouTube.
 * **Search YouTube** runs only when you submit a public topic after reviewing the [privacy policy](extension/public/privacy.html). The preview supports three new searches per installation and ten shared per Pacific day. Results appear in YouTube order and stay outside local ranking.
 * Suggest topics offline with WordNet. Review recent feedback, run a private chronological replay and export or delete the local profile. No browser history permissions. No accounts. Thumbnail requests go directly to YouTube.

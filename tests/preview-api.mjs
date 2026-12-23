@@ -95,6 +95,7 @@ export async function call(path, body = {}) {
 		case "settings":
 			state.settings = body;
 			return {};
+		case "discover":
 		case "refresh":
 			start = start ? 0 : 3;
 			state.feed = feed

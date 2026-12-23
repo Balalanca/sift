@@ -15,6 +15,7 @@ try {
 			{
 				id: "abcdefghijk",
 				creator: "Field Notes",
+				story: "1345",
 				title: "A field guide to the architecture of old railway stations",
 				reason: "Adjacent to urban design • New creator",
 				seconds: 832,
@@ -31,6 +32,19 @@ try {
 			["Jazz", 26, ["Blue Trio", "Night Quartet"]],
 			["Pottery", 12, ["Glazing", "Throwing"]],
 			["Astronomy", 4, []],
+			...[
+				"Guitar",
+				"Animation",
+				"Football",
+				"History",
+				"Weather",
+				"Cooking",
+				"Physics",
+				"Aviation",
+				"Metal",
+				"Drawing",
+				"Guitar lessons",
+			].map((name, i) => [name, 3 + (i % 7), []]),
 		].map(([label, strength, children], i) => ({
 			label,
 			strength,
@@ -59,6 +73,7 @@ try {
 		total: 38,
 		sample: 38,
 	};
+	let refills = 0;
 	await page.route("**/*", (route) => {
 		const u = new URL(route.request().url());
 		if (
@@ -70,6 +85,16 @@ try {
 			return route.fulfill({ path: `extension/dist${u.pathname}` });
 		if (u.hostname === "127.0.0.1" && u.pathname === "/session")
 			return route.fulfill({ json: { token: "fixture" } });
+		if (u.hostname === "127.0.0.1" && u.pathname === "/discover") {
+			assert.deepEqual(route.request().postDataJSON(), { personal: true });
+			refills++;
+			state.feed[1].latest = 0;
+			state.feed[0].latest = 1;
+			state.cooldown = 1;
+			return route.fulfill({
+				json: { added: 1, issues: ["YouTube metadata"] },
+			});
+		}
 		if (u.hostname === "127.0.0.1" && u.pathname === "/rebuild")
 			return route.fulfill({ json: {} });
 		if (u.hostname === "127.0.0.1" && u.pathname === "/state")
@@ -92,7 +117,10 @@ try {
 							["cx", "cy", "r"].map((key) => Number(c.getAttribute(key))),
 						),
 					);
-				assert.equal(circles.length, 3);
+				assert.equal(circles.length, state.interests.length);
+				assert.ok(
+					Math.abs((circles[0][2] / circles[1][2]) ** 2 - 40 / 26) < 0.001,
+				);
 				const stops = await map
 					.locator("radialGradient stop")
 					.evaluateAll((items) =>
@@ -125,7 +153,10 @@ try {
 							Math.hypot(x - a, y - b) >= r + size,
 							"overlapping interests",
 						);
-				assert.equal(await map.locator(".family").count(), 3);
+				assert.equal(
+					await map.locator(".family").count(),
+					state.interests.length,
+				);
 			}
 			if (width === 400)
 				await page.screenshot({ path: `artifacts/layout-${name}.png` });
@@ -171,6 +202,38 @@ try {
 		await page.locator("article").last().textContent(),
 		/pottery|maps/,
 	);
+	assert.equal(refills, 0);
+	const refresh = page.getByRole("button", { name: "Refresh picks" });
+	await refresh.click();
+	await page.getByText(/1 new pick at the top/).waitFor({ timeout: 3000 });
+	assert.equal(refills, 1);
+	assert.ok(await refresh.isDisabled());
+	assert.match(
+		await page.locator("article").first().textContent(),
+		/This video has many views/,
+	);
+	await page.getByText(/online refills left/).waitFor({ timeout: 3000 });
+	assert.ok(await refresh.isEnabled());
+	state.remaining = 0;
+	state.cooldown = 0;
+	state.feed[0].title = `Testing title overflow ${"VeryLongTitle".repeat(26)}`;
+	state.feed[0].creator = "LongCreator".repeat(12);
+	state.saved = [state.feed[0]];
+	await page.setViewportSize({ width: 320, height: 600 });
+	await page.reload();
+	await refresh.waitFor();
+	assert.ok(await refresh.isDisabled());
+	assert.ok(await page.getByText("Local only", { exact: true }).isEnabled());
+	assert.equal(refills, 1);
+	for (const tab of ["Discover", "Watchlist", "Settings"]) {
+		await page.locator("nav").getByText(tab).click();
+		assert.ok(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth <= innerWidth,
+			),
+			`long title overflow ${tab}`,
+		);
+	}
 	await page.locator("nav").getByText("Atlas").click();
 	await page.getByRole("button", { name: "Reload", exact: true }).click();
 	await page

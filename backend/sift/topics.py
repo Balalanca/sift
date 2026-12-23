@@ -341,9 +341,4 @@ def build_atlas(rows: list[tuple[str, str, str, str]], now: datetime) -> list[di
                 parent["children"].append(child)
         parent["children"].sort(key=lambda c: -c["strength"])
         result.append(parent)
-    # Relative activity, not a fixed number of circles. Keep lighter topics
-    # available in the picker rather than squeezing the overview.
-    mean = sum(t["strength"] for t in result) / max(1, len(result))
-    for topic in result:
-        topic["featured"] = topic["strength"] >= mean
     return sorted(result, key=lambda c: -c["strength"])

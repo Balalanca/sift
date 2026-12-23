@@ -109,7 +109,14 @@ def record(db: sqlite3.Connection, a: Action) -> bool:
 def available(db: sqlite3.Connection, current: bool = False) -> list[dict]:
     query = """SELECT c.* """
     if current:
-        query += ",i.reason,(SELECT story FROM origin WHERE video=c.id) story FROM candidates c JOIN impressions i ON c.id=i.video AND i.batch=(SELECT max(batch) FROM impressions) WHERE 1"
+        # Keep the tail of the previous selection on partial refills. Bound the
+        # window before filtering so dismissals don't turn into infinite scrolling.
+        query += """,i.reason,i.batch=(SELECT max(batch) FROM impressions) AS latest,(SELECT story FROM origin WHERE video=c.id) story
+        FROM candidates c JOIN (
+            SELECT video,reason,batch,rowid AS position FROM impressions
+            WHERE batch=(SELECT max(batch) FROM impressions) OR created>datetime('now','-28 days')
+            ORDER BY batch DESC,rowid LIMIT 15
+        ) i ON c.id=i.video WHERE 1"""
     else:
         query += "FROM candidates c WHERE id NOT IN (SELECT video FROM impressions WHERE created>datetime('now','-30 days'))"
     query += """ AND c.id NOT IN (SELECT id FROM videos)
@@ -123,12 +130,12 @@ def available(db: sqlite3.Connection, current: bool = False) -> list[dict]:
         )
     }
     if current:
-        query += " ORDER BY i.rowid"
+        query += " ORDER BY i.batch DESC,i.position"
     else:
         query += " AND c.id NOT IN (SELECT video FROM origin WHERE created<datetime('now','-28 days'))"
     s = settings(db)
     suppressed = [t.strip().casefold() for t in s.suppress.split(",") if t.strip()]
-    return [
+    rows = [
         dict(c)
         for c in db.execute(query)
         if c["creator"].strip().casefold() not in blocked
@@ -136,6 +143,14 @@ def available(db: sqlite3.Connection, current: bool = False) -> list[dict]:
         and english(c["title"], c["language"] or "")
         and not any(t in c["title"].casefold() for t in suppressed)
     ]
+    if current:
+        if any(c["source"] != "starter" for c in rows):
+            rows = [c for c in rows if c["source"] != "starter"]
+        unique: dict[str, dict] = {}
+        for c in rows:
+            unique.setdefault(c["creator"].strip().casefold(), c)
+        return list(unique.values())
+    return rows
 
 
 def refresh(db: sqlite3.Connection) -> int:
@@ -153,7 +168,12 @@ def refresh(db: sqlite3.Connection) -> int:
     exp = settings(db).exploration
     signals = {"worth": 0.12, "more": 0.35, "less": -0.35, "save": 0.05}
     pool = available(db)
-    if topics and any(c["source"] != "starter" for c in pool):
+    if topics and (
+        any(c["source"] != "starter" for c in pool)
+        or db.execute(
+            "SELECT 1 FROM impressions JOIN candidates ON video=id WHERE source!='starter' LIMIT 1"
+        ).fetchone()
+    ):
         pool = [c for c in pool if c["source"] != "starter"]
     if not pool:
         return 0

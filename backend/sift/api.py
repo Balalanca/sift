@@ -82,7 +82,7 @@ def create_app(path: Path) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.5.2"}
+        return {"status": "ok", "version": "0.5.4"}
 
     @app.post("/session")
     def session():
@@ -97,7 +97,7 @@ def create_app(path: Path) -> FastAPI:
         with database(path) as db:
             data = public_profile(db)
             usage = db.execute(
-                "SELECT attempts FROM usage WHERE day=date('now')"
+                "SELECT attempts,max(0,last+20-unixepoch()) FROM usage WHERE day=date('now')"
             ).fetchone()
             ratings = dict(
                 db.execute(
@@ -128,6 +128,7 @@ def create_app(path: Path) -> FastAPI:
                 ratings=ratings,
                 metrics=metrics,
                 remaining=MAX_RUNS - (usage[0] if usage else 0),
+                cooldown=usage[1] if usage else 0,
                 catalogue=db.execute("SELECT count(*) FROM candidates").fetchone()[0],
                 stats=data["stats"],
                 sample=data.get("sample", 0),
@@ -139,6 +140,7 @@ def create_app(path: Path) -> FastAPI:
                 interests=data.get("atlas", []),
                 settings=settings(db),
                 feed=available(db, True),
+                engine_version="0.5.4",
                 saved=[
                     dict(r)
                     for r in db.execute(
@@ -231,8 +233,13 @@ def create_app(path: Path) -> FastAPI:
         try:
             with database(path) as db:
                 if (
-                    not search.personal
-                    and len({v["creator"].strip().casefold() for v in available(db)})
+                    len(
+                        {
+                            v["creator"].strip().casefold()
+                            for v in available(db)
+                            if not search.personal or v["source"] != "starter"
+                        }
+                    )
                     >= 15
                 ):
                     db.execute("BEGIN IMMEDIATE")

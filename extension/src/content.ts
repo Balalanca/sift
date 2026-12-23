@@ -22,7 +22,7 @@ function mount() {
 	const root = host.attachShadow({ mode: "closed" });
 	const css = document.createElement("style");
 	css.textContent =
-		"div{display:flex;align-items:center;gap:6px;margin:6px 0;font:13px system-ui;color:var(--yt-spec-text-primary)}button,select{background:#e2f5ef;color:#194637;border:0;border-radius:20px;padding:7px;cursor:pointer}";
+		"div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;font:600 16px Georgia,serif;color:var(--yt-spec-text-primary)}button,select{font:500 12px system-ui;background:#0b4035;color:#fbf8ee;border:1px solid #477267;border-radius:7px;padding:7px 12px;cursor:pointer}button:first-of-type{margin-left:7px;color:#fae3aa}button:hover,select:hover{border-color:#d4ad61;background:#115348}span{font:12px system-ui}";
 	const bar = document.createElement("div");
 	const status = document.createElement("span");
 	status.role = "status";
