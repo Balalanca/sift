@@ -1,4 +1,7 @@
 # Development log
+## 0.5.4 Atlas follow-up
+A live Edge walkthrough exposed truncated labels on small subjects and unused space in subjects without subtopics. Compact labels retain the complete accessible name and picker text. Focusing a subject with no children now plots its last six active months, including counts and month labels. The narrow-width fixture and offline preview passed with these changes. The live feed preserved its previous batch on a refused video check and showed new suggestions after a subsequent manual refresh.
+
 ## 0.5.4 interface and recovery
 The green and gold popup uses an original Sift toolbar mark. Discover puts personal refresh first and keeps the local-only path accessible. The Atlas shows nested activity in a single view with selectable subjects, hover and keyboard details, and Overview. Settings puts preferences above reports. The installed engine supplies its version. A refused YouTube metadata request ends the current lookup and the public cache remembers that link for one day without marking saved videos unplayable.
 

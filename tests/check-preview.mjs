@@ -22,7 +22,7 @@ try {
 	assert.equal(await page.locator("article").count(), 1);
 	await page.getByText("Atlas", { exact: true }).click();
 	await page.locator(".map circle").first().press("Enter");
-	await page.locator(".trend span").first().waitFor();
+	await page.locator(".trend span, .series rect").first().waitFor();
 	await page.getByText("Discover", { exact: true }).click();
 	await page.locator(".youtube summary").click();
 	await page.getByText("Get ideas offline").click();

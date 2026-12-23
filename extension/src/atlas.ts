@@ -15,6 +15,17 @@ export type Topic = {
 	spanDays?: number;
 };
 const palette = ["#eccb88", "#a1d9bd", "#8dc7be", "#d7bb81", "#84bca7"];
+const compactNames: Record<string, string> = {
+	"Role-playing games": "RPGs",
+	Programming: "Coding",
+	Mathematics: "Math",
+	"Machine learning": "ML",
+	"Personal finance": "Finance",
+	"Film and TV": "Film & TV",
+	"Strength training": "Strength",
+	Computers: "PCs",
+	Photography: "Photos",
+};
 const ns = "http://www.w3.org/2000/svg";
 function shape<K extends keyof SVGElementTagNameMap>(
 	tag: K,
@@ -273,6 +284,7 @@ export function atlas(topics: Topic[]) {
 					legend.textContent = `${t.label} · ${t.support} views`;
 				};
 				const reset = () => {
+					if (picker.value) return;
 					legend.textContent = "Bubble area follows view count.";
 				};
 				c.onmouseenter = summary;
@@ -303,13 +315,55 @@ export function atlas(topics: Topic[]) {
 			bezel(group, x, y, r, color);
 			const children = t.children ?? [];
 			const font = active ? 19 : Math.max(10, Math.min(17, r * 0.28));
-			const words = t.label.split(" ");
+			if (active && !children.length) {
+				label(group, t.label, x, y - 83, 190, 20);
+				label(group, String(t.support), x, y - 35, 170, 41);
+				group.lastElementChild?.classList.add("dial-total");
+				label(group, "RECORDED VIEWS", x, y - 5, 165, 10);
+				const values = Object.entries(t.months ?? {}).slice(-6);
+				if (values.length) {
+					const peak = Math.max(1, ...values.map(([, v]) => v));
+					const step = Math.min(48, 182 / values.length);
+					const series = shape("g", {
+						class: "series",
+						"pointer-events": "none",
+					});
+					group.append(series);
+					for (const [k, [month, v]] of values.entries()) {
+						const bx = x + (k - (values.length - 1) / 2) * step;
+						const h = Math.max(3, (38 * v) / peak);
+						const monthName = new Date(`${month}-01T00:00:00Z`).toLocaleString(
+							"en",
+							{ month: "short", timeZone: "UTC" },
+						);
+						series.append(
+							shape("rect", {
+								x: bx - 8,
+								y: y + 64 - h,
+								width: 16,
+								height: h,
+								rx: 3,
+								fill: k === values.length - 1 ? "#ebca86" : "#a2cfb7",
+							}),
+						);
+						label(series, String(v), bx, y + 55 - h, step - 1, 11);
+						label(series, monthName, bx, y + 78, step - 1, 11);
+					}
+				}
+				legend.textContent = "Views by active month · up to six shown";
+				trend.replaceChildren();
+				continue;
+			}
+			const short = !active && r < 36;
+			const name = short ? (compactNames[t.label] ?? t.label) : t.label;
+			const words = name.split(" ");
 			const lines =
-				words.length >= 2 && t.label.length * font * 0.56 > r * 1.35
+				words.length >= 2 && name.length * font * 0.56 > r * 1.35
 					? [words[0], words.slice(1).join(" ")]
-					: [t.label];
+					: [name];
 			const count = !children.length && r >= 39;
-			const baseline = y - (children.length ? r * 0.43 : count ? 7 : 0);
+			const baseline =
+				y - (children.length ? r * (short ? 0.31 : 0.43) : count ? 7 : 0);
 			if (count)
 				label(
 					group,
@@ -334,19 +388,19 @@ export function atlas(topics: Topic[]) {
 			for (const d of inner) {
 				const j = children.indexOf(d.topic);
 				const cx = x + d.x,
-					cy = y + r * 0.19 + d.y;
-				const cr = Math.min(d.r, r * 0.32);
+					cy = y + r * (short ? 0.33 : 0.19) + d.y;
+				const cr = Math.min(d.r, r * (short ? 0.25 : 0.32));
 				const g = shape("g", { class: "satellite" });
 				group.append(g);
 				hit(g, d.topic, cx, cy, cr, `${i}.${j}`, color, tint);
-				if (!active && cr >= 12)
+				if (!active && cr >= 7)
 					label(
 						g,
 						String(d.topic.support),
 						cx,
 						cy,
 						1.56 * cr,
-						Math.min(12, cr * 0.75),
+						Math.max(9, Math.min(12, cr * 0.75)),
 					);
 				if (active && cr >= 17)
 					label(g, d.topic.label, cx, cy, 1.9 * cr, Math.min(13, cr * 0.43));

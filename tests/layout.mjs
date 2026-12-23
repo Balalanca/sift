@@ -50,18 +50,21 @@ try {
 			strength,
 			support: strength,
 			videos: strength,
-			days: 5,
+			days: Math.min(5, strength),
 			featured: i < 3,
 			state: "Established",
 			links: [],
-			months: { "2026-03": 2, "2026-04": 5 },
+			months: {
+				"2026-03": Math.floor(strength / 3),
+				"2026-04": strength - Math.floor(strength / 3),
+			},
 			children: children.map((label, j) => ({
 				label,
 				strength: 5 - j,
 				support: 5 - j,
 				state: "Established",
 				links: [],
-				months: { "2026-03": 2, "2026-04": 1 },
+				months: { "2026-03": 2, "2026-04": 3 - j },
 			})),
 		})),
 		languages: { en: 50 },
@@ -173,6 +176,9 @@ try {
 		await page.locator(".family > circle").first().getAttribute("aria-label"),
 		"Astronomy",
 	);
+	assert.equal(await page.locator(".series rect").count(), 2);
+	assert.ok(await page.getByText("RECORDED VIEWS").isVisible());
+	await page.screenshot({ path: "artifacts/layout-Months.png" });
 	await page.getByLabel("Reset interest map").click();
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.screenshot({ path: "artifacts/layout-Wide.png" });

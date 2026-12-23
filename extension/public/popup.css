@@ -515,6 +515,11 @@
 	}
 }
 @layer atlas {
+	.map .dial-total {
+		fill: var(--gold);
+		font-family: Georgia, serif;
+	}
+
 	.map-tools {
 		margin: 4px 0 10px;
 	}

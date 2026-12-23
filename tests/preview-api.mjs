@@ -48,18 +48,21 @@ const interests = [
 	strength,
 	support: strength,
 	videos: strength,
-	days: 5,
+	days: Math.min(5, strength),
 	featured: i < 3,
 	state: "Established",
 	links: [],
-	months: { "2026-03": 2, "2026-04": 5 },
+	months: {
+		"2026-03": Math.floor(strength / 3),
+		"2026-04": strength - Math.floor(strength / 3),
+	},
 	children: children.map((label, j) => ({
 		label,
 		strength: 5 - j,
 		support: 5 - j,
 		state: "Established",
 		links: [],
-		months: { "2026-03": 2, "2026-04": 1 },
+		months: { "2026-03": 2, "2026-04": 3 - j },
 	})),
 }));
 let state = {

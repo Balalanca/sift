@@ -97,7 +97,7 @@ try {
 	await page.getByText("Atlas", { exact: true }).click();
 	await page.locator(".map circle").first().waitFor();
 	await page.getByLabel("Focus an interest").selectOption("0");
-	await page.locator(".trend span").first().waitFor();
+	await page.locator(".trend span, .series rect").first().waitFor();
 	await page.getByLabel("Focus an interest").selectOption("");
 	await page.screenshot({ path: "artifacts/atlas.png" });
 	await page.getByText("Watchlist", { exact: true }).click();
