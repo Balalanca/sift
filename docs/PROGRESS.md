@@ -1,4 +1,7 @@
 # Development log
+## Hosted preview and gateway staging
+The full Windows CI run passed on GitHub after enforcing LF. Preview run 1 stopped at the NSIS checksum guard. Try alternate SourceForge mirrors with bounded HTTPS transfers and the original SHA-256 pin. A separately deployed free staging Worker with a restricted encrypted key returned the same 25 results to two clients. The second client's allowance remained at three. The staging budget is ten searches per day and three per installation. The public preview still ships disconnected pending a policy review.
+
 ## Hosted Windows validation
 The first hosted run passed the backend checks and stopped at Biome. Reproduced the lint failure with a CRLF copy of build.mjs. Pin formatter input to LF on checkout. The installed preview registered startup and handled a local Takeout import and duplicate reimport. Private data and per-user results remain outside this repository.
 
