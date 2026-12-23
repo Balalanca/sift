@@ -222,27 +222,139 @@ input::file-selector-button {
 .map {
 	width: 100%;
 	height: 315px;
-	background: radial-gradient(ellipse at 50% 40%, #214d46, #0b2826);
 	border-radius: 18px;
 	touch-action: none;
 	cursor: grab;
+	background:
+		radial-gradient(
+			ellipse 75% 92% at 51% 47%,
+			transparent 65%,
+			#1211247d 67%,
+			transparent 69%
+		),
+		radial-gradient(
+			ellipse 42% 72% at -27% 44%,
+			#120f29 97%,
+			#57428b 99%,
+			transparent 100%
+		),
+		radial-gradient(
+			ellipse 100% 52% at 77% 135%,
+			#0d0e25 97%,
+			#694e9c 99%,
+			transparent 100%
+		),
+		radial-gradient(
+			ellipse 64% 51% at 134% -16%,
+			#15132e 96%,
+			#614993 99%,
+			transparent 100%
+		),
+		radial-gradient(2px 2px at 42px 25px, #b6a4ff42, transparent) 0 0 / 107px
+		91px,
+		radial-gradient(4px 4px at 55px 85px, #c7b1ff22, transparent) 0 0 / 143px
+		166px,
+		radial-gradient(ellipse at 45% 45%, #353058, #19172f 62%, #0e0e25);
+	box-shadow: inset 0 0 20px #08071888;
+}
+.map .cell,
+.map line {
+	transition: opacity 180ms ease;
+}
+.map .tube,
+.map use,
+.map .cell ellipse,
+.map text {
+	pointer-events: none;
+}
+.map line {
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
+}
+.map .outer {
+	stroke: var(--strand);
+	stroke-width: 5.5;
+	stroke-opacity: 0.55;
+}
+.map .inner {
+	stroke: #271832;
+	stroke-width: 3.6;
+	stroke-opacity: 0.55;
+}
+.map .signal {
+	stroke: var(--strand);
+	stroke-width: 2;
+	stroke-dasharray: 3 23;
+	stroke-opacity: 0.96;
+}
+.map .lit {
+	stroke-opacity: 0.9;
+}
+.map .dormant {
+	opacity: 0.74;
+}
+.map .muted {
+	opacity: 0.37;
+}
+.map .cell:focus-within,
+.map .cell:hover,
+.map .cell:has([aria-pressed="true"]) {
+	opacity: 1;
 }
 .map circle {
 	cursor: pointer;
-	transition: opacity 0.2s;
+	stroke: #ffdee9;
+	stroke-opacity: 0.85;
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+}
+.map .cell ellipse {
+	fill: none;
+	stroke: var(--tint);
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	vector-effect: non-scaling-stroke;
+	opacity: 0;
+	stroke-dasharray: 13 4 4 4;
+	transform-box: fill-box;
+	transform-origin: center;
 }
 .map circle[aria-pressed="true"],
 .map circle:hover,
-.map circle:focus {
+.map circle:focus-visible {
 	stroke: white;
-	stroke-width: 2;
+	stroke-width: 1.6;
+	filter: drop-shadow(0 0 5px var(--tint));
+}
+.map circle[aria-pressed="true"] + ellipse,
+.map circle:focus-visible + ellipse {
+	opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.map circle[aria-pressed="true"] + ellipse {
+		animation: orbit 24s linear infinite;
+	}
+	.map .signal.lit {
+		animation: flow 1.8s linear infinite;
+	}
+}
+@keyframes orbit {
+	to {
+		transform: rotate(360deg);
+	}
+}
+@keyframes flow {
+	to {
+		stroke-dashoffset: -26;
+	}
 }
 .map text {
-	pointer-events: none;
-	fill: white;
-	font-size: 11px;
+	fill: #fff6ff;
+	font-size: 12px;
+	font-weight: 600;
 	paint-order: stroke;
-	stroke: #10372e;
+	stroke-linejoin: round;
+	stroke: #101022ed;
 	stroke-width: 3;
 }
 .hero {
@@ -338,7 +450,8 @@ select[aria-label="Focus an interest"] {
 	margin-bottom: 10px;
 }
 @media (prefers-reduced-motion: reduce) {
-	.map circle {
+	.map .cell,
+	.map line {
 		transition: none;
 	}
 }

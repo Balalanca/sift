@@ -1,4 +1,7 @@
 # Development log
+## 0.5.0 Atlas finish
+The initial candidate passed [Windows packaging](https://github.com/Balalanca/sift/actions/runs/51219737332) and [source CI](https://github.com/Balalanca/sift/actions/runs/51219737335). The revised Atlas now uses translucent SVG shells, family-specific cores, linked strands and collision-aware labels. Selecting a topic highlights direct edges and its community. Motion honors reduced-motion preferences. No other popup colours changed. The 14 Node tests, TypeScript, Biome, three-width headless layout checks and a network-isolated interactive sample passed. The sample uses only synthetic data and starts on Atlas.
+
 ## 0.5.0 candidate
 Added explicit offline search drafts from established, emerging and dormant labels, pairs of subjects, format variations and WordNet. Selecting a draft clears the checkbox and never submits it. Model snapshots record encoder revision, sampling and clustering configuration, import number and creation time. Validate snapshot and Atlas structures before reuse and rebuild malformed arrays from local observations. Settings shows metadata after the next model build.
 

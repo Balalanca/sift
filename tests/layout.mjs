@@ -89,6 +89,25 @@ try {
 						),
 					);
 				assert.equal(circles.length, state.interests.length);
+				const stops = await map
+					.locator("radialGradient stop")
+					.evaluateAll((items) =>
+						items.map((s) => Number(s.getAttribute("stop-opacity"))),
+					);
+				assert.ok(
+					stops.length > 0 &&
+						stops.every((v) => v >= 0 && v < 1) &&
+						stops.some((v) => v > 0.8),
+				);
+				const first = map.locator("circle").first();
+				await first.click();
+				assert.equal(await first.getAttribute("aria-pressed"), "true");
+				assert.ok(await map.locator("line.lit").count());
+				if (width === 400)
+					await page.screenshot({ path: "artifacts/layout-Focus.png" });
+				await page.getByLabel("Reset interest map").click();
+				await page.mouse.move(1, 1);
+				assert.equal(await map.locator(".muted").count(), 0);
 				for (const [i, [x, y, r]] of circles.entries())
 					for (const [a, b, size] of circles.slice(0, i))
 						assert.ok(

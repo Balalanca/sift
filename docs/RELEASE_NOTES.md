@@ -6,7 +6,7 @@ The setup executable and portable ZIP each contain the full local engine, multil
 * Draft a topic locally, edit it and search in a separate tab. Community searches can check older pages after exhausting recent results.
 * Filter Watchlist by title or creator. Save all preferences together and turn off thumbnail requests for text-only local cards.
 * Reimport unchanged history on the same UTC day without retraining. Review model details in Settings. Ranking uses vectorized constraints.
-* Explore interest families, zoom by keyboard and inspect activity across months.
+* Explore translucent Atlas cells and illuminated connections. Select a cell to highlight its family and inspect monthly activity. Reduced motion disables animation.
 * Open long imports in their own tab, undo recent decisions and compare models locally in Settings.
 * Feedback controls retry briefly when YouTube renders the video header late.
 

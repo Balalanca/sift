@@ -11,6 +11,148 @@ export type Topic = {
 	lastDays?: number;
 	spanDays?: number;
 };
+const palette = [
+	"#44ffae",
+	"#ff566c",
+	"#54dfff",
+	"#ffb65c",
+	"#c788ff",
+	"#ff87d8",
+	"#b8f754",
+];
+const ns = "http://www.w3.org/2000/svg";
+function shape<K extends keyof SVGElementTagNameMap>(
+	tag: K,
+	attrs: Record<string, string | number>,
+) {
+	const node = document.createElementNS(ns, tag);
+	for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+	return node;
+}
+function glass(svg: SVGSVGElement) {
+	const defs = shape("defs", {});
+	function radial(
+		id: string,
+		stops: [number, string, number][],
+		fx = "50%",
+		fy = "50%",
+	) {
+		const gradient = shape("radialGradient", { id, fx, fy });
+		for (const [offset, color, opacity] of stops)
+			gradient.append(
+				shape("stop", { offset, "stop-color": color, "stop-opacity": opacity }),
+			);
+		defs.append(gradient);
+	}
+	radial("shell", [
+		[0, "#151330", 0.18],
+		[0.66, "#241333", 0.38],
+		[0.76, "#3c2a52", 0.53],
+		[0.86, "#fff0ff", 0.17],
+		[0.95, "#ffdbeb", 0.52],
+		[1, "#fff7fa", 0.88],
+	]);
+	radial("pearl", [
+		[0, "#ffffff", 0.99],
+		[0.28, "#ffffff", 0.89],
+		[1, "#ffffff", 0],
+	]);
+	for (const [index, color] of palette.entries()) {
+		radial(
+			`plasma-${index}`,
+			[
+				[0, "#ffffff", 0.79],
+				[0.22, color, 0.94],
+				[0.6, color, 0.62],
+				[0.88, color, 0.83],
+				[1, "#fffaff", 0.83],
+			],
+			"28%",
+			"19%",
+		);
+		radial(`bloom-${index}`, [
+			[0, color, 0.58],
+			[0.58, color, 0.27],
+			[0.78, color, 0.105],
+			[1, color, 0],
+		]);
+		const orb = shape("g", { id: `orb-${index}` });
+		orb.append(
+			shape("ellipse", { rx: 145, ry: 145, fill: `url(#bloom-${index})` }),
+			shape("ellipse", {
+				rx: 70,
+				ry: 70,
+				fill: `url(#plasma-${index})`,
+				stroke: color,
+				"stroke-width": 2,
+			}),
+			shape("path", {
+				d: [
+					"M-64 -18 Q-35 -22 -12 -3 Q-4 -2 -1 -11 T34 -56 Q11 -24 7 -5 Q-1 6 13 61 Q-3 49 -6 15 Q-16 -5 -64 -18",
+					"M-45 -30 Q-14 -57 14 -35 T40 12 Q23 56 -18 36 T-45 -30",
+					"M-64 -25 Q-25 -5 3 -8 T64 19 Q33 1 5 5 T-64 -25",
+				][index % 3],
+				fill: "#edffff",
+				opacity: index % 3 === 1 ? 0.12 : 0.46,
+			}),
+			shape("path", {
+				d: "M-42 -46 C-20 -37 2 -46 13 -20 S4 33 37 45 Q-3 32 -2 0 T-42 -46",
+				fill: "#fcffff",
+				opacity: index % 3 === 2 ? 0.04 : 0.19,
+			}),
+			shape("path", {
+				d: "M-50 37 Q-8 73 43 41",
+				stroke: color,
+				fill: "none",
+				"stroke-width": 4,
+				opacity: 0.6,
+			}),
+			shape("path", {
+				d: "M-74 -47 A88 88 0 0 1 19 -86",
+				stroke: "#fffaff",
+				"stroke-width": 3,
+				opacity: 0.49,
+				fill: "none",
+			}),
+			shape("ellipse", {
+				cx: -53,
+				cy: -62,
+				rx: 35,
+				ry: 21,
+				transform: "rotate(-38 -53 -62)",
+				fill: "url(#pearl)",
+			}),
+			shape("ellipse", {
+				cx: -50,
+				cy: -65,
+				rx: 9,
+				ry: 7,
+				fill: "#ffffff",
+				opacity: 0.9,
+			}),
+			shape("ellipse", {
+				cx: -34,
+				cy: -74,
+				rx: 4,
+				ry: 4,
+				fill: "#ffffff",
+				opacity: 0.8,
+			}),
+			shape("ellipse", {
+				cx: 43,
+				cy: 77,
+				rx: 28,
+				ry: 8,
+				transform: "rotate(-31 43 77)",
+				fill: "url(#pearl)",
+				opacity: 0.58,
+			}),
+		);
+		defs.append(orb);
+	}
+	svg.append(defs);
+}
+
 export function atlas(topics: Topic[]) {
 	const box = document.createElement("div");
 	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -29,6 +171,7 @@ export function atlas(topics: Topic[]) {
 		box.textContent = "Import watch history to map your interests.";
 		return box;
 	}
+	glass(svg);
 	const scale = Math.sqrt(Math.max(0.001, ...topics.map((t) => t.strength)));
 	const nodes = topics.map((t, i) => ({
 		...t,
@@ -53,7 +196,7 @@ export function atlas(topics: Topic[]) {
 		const angle = 2.4 * i;
 		const radius = families.length === 1 ? 0 : 54 * Math.sqrt(i + 1);
 		return {
-			x: 185 + Math.cos(angle) * radius,
+			x: 185 + Math.cos(angle) * radius * 1.65,
 			y: 158 + Math.sin(angle) * radius * 0.82,
 		};
 	});
@@ -69,7 +212,7 @@ export function atlas(topics: Topic[]) {
 					dy = n.y - m.y,
 					d = Math.hypot(dx, dy) || 1;
 
-				const gap = d - n.r - m.r - 10;
+				const gap = d - n.r - m.r - (nodes.length <= 24 ? 26 : 14);
 				const force =
 					gap < 0 ? gap * 0.49 : pull * (related[i][j] ? gap * 0.075 : -16 / d);
 				n.x -= (dx / d) * force;
@@ -87,8 +230,8 @@ export function atlas(topics: Topic[]) {
 		homeY = (top + bottom) / 2;
 	let zoom = Math.max(
 		0.62,
-		(right - left + 32) / 370,
-		(bottom - top + 32) / 316,
+		(right - left + 52) / 370,
+		(bottom - top + 54) / 316,
 	);
 	let x = homeX,
 		y = homeY;
@@ -101,12 +244,51 @@ export function atlas(topics: Topic[]) {
 		);
 		if (labelZoom === zoom) return;
 		labelZoom = zoom;
+		const labels: { x: number; y: number; w: number }[] = [];
 		svg.querySelectorAll("text").forEach((el, i) => {
-			el.style.fontSize = `${12 * zoom}px`;
+			el.style.fontSize = `${11.8 * zoom}px`;
 			el.style.strokeWidth = `${3 * zoom}px`;
-			el.setAttribute("y", String(nodes[i].y + 4 * zoom));
-			el.style.display =
-				nodes[i].r / zoom < 14 && nodes.length > 9 ? "none" : "";
+			el.style.display = "none";
+			const n = nodes[i];
+			if (n.r / zoom < 14 && nodes.length > 14) return;
+			const w = ((el.textContent?.length ?? 0) * 3.65 + 2) * zoom;
+			const h = 7 * zoom;
+			const offset = n.r + 11 * zoom;
+			for (const [cx, cy] of [
+				[n.x, n.y + offset],
+				[n.x, n.y - offset],
+				[n.x + n.r + w + 4 * zoom, n.y],
+				[n.x - n.r - w - 4 * zoom, n.y],
+			]) {
+				if (
+					zoom === fit &&
+					(Math.abs(cx - x) + w > 185 * zoom ||
+						Math.abs(cy - y) + h > 158 * zoom)
+				)
+					continue;
+				if (
+					labels.some(
+						(l) => Math.abs(l.x - cx) < l.w + w && Math.abs(l.y - cy) < 2 * h,
+					)
+				)
+					continue;
+				if (
+					nodes.some(
+						(m) =>
+							Math.hypot(
+								Math.max(0, Math.abs(m.x - cx) - w),
+								Math.max(0, Math.abs(m.y - cy) - h),
+							) <
+							m.r + zoom,
+					)
+				)
+					continue;
+				labels.push({ x: cx, y: cy, w });
+				el.setAttribute("x", String(cx));
+				el.setAttribute("y", String(cy + 4 * zoom));
+				el.style.display = "";
+				break;
+			}
 		});
 	};
 	const intro = info.textContent;
@@ -146,9 +328,12 @@ export function atlas(topics: Topic[]) {
 			zoom = fit;
 			info.textContent = intro;
 			trend.replaceChildren();
+			svg.querySelectorAll("line").forEach((l) => {
+				l.classList.remove("lit", "muted");
+			});
 			svg.querySelectorAll("circle").forEach((el) => {
-				el.style.opacity = "";
-				el.removeAttribute("aria-pressed");
+				el.parentElement?.classList.remove("muted");
+				el.setAttribute("aria-pressed", "false");
 			});
 		} else {
 			const i = Number(picker.value);
@@ -211,26 +396,46 @@ export function atlas(topics: Topic[]) {
 	for (const edge of edges) {
 		const n = nodes[Math.floor(edge / nodes.length)];
 		const j = edge % nodes.length;
-		const l = document.createElementNS(svg.namespaceURI, "line");
+		const l = shape("line", {});
+		const distance = Math.hypot(nodes[j].x - n.x, nodes[j].y - n.y) || 1;
+		const dx = (nodes[j].x - n.x) / distance,
+			dy = (nodes[j].y - n.y) / distance;
+		l.setAttribute("data-from", String(Math.floor(edge / nodes.length)));
+		l.setAttribute("data-to", String(j));
 		for (const [k, v] of Object.entries({
-			x1: n.x,
-			y1: n.y,
-			x2: nodes[j].x,
-			y2: nodes[j].y,
-			stroke: "#68998c",
+			x1: n.x + dx * n.r,
+			y1: n.y + dy * n.r,
+			x2: nodes[j].x - dx * nodes[j].r,
+			y2: nodes[j].y - dy * nodes[j].r,
 		}))
 			l.setAttribute(k, String(v));
-		svg.append(l);
+		const color =
+			n.group === nodes[j].group
+				? palette[families.indexOf(n.group) % palette.length]
+				: "#efb76d";
+		l.style.setProperty("--strand", color);
+		const tube = shape("g", { class: "tube" });
+		for (const name of ["outer", "inner", "signal"]) {
+			const strand = l.cloneNode(false) as SVGLineElement;
+			strand.classList.add(name);
+			tube.append(strand);
+		}
+		svg.append(tube);
 	}
 	for (const [index, n] of nodes.entries()) {
 		picker.add(new Option(`${n.label} · ${n.state}`, String(index)));
+		const cell = document.createElementNS("http://www.w3.org/2000/svg", "g");
+		const tint = families.indexOf(n.group) % palette.length;
+		cell.style.setProperty("--tint", palette[tint]);
+		cell.classList.add("cell");
+		if (n.state === "Dormant") cell.classList.add("dormant");
 		const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
 		for (const [k, v] of Object.entries({
 			cx: n.x,
 			cy: n.y,
 			r: n.r,
-			fill: `hsl(${(n.group * 137.5) % 360} 65% 70%)`,
-			opacity: n.state === "Dormant" ? 0.52 : 0.94,
+			fill: "url(#shell)",
+			"aria-pressed": "false",
 			tabindex: 0,
 			role: "button",
 			"aria-label": n.label,
@@ -266,8 +471,16 @@ export function atlas(topics: Topic[]) {
 				.join(" · ");
 			svg.querySelectorAll("circle").forEach((el, i) => {
 				el.setAttribute("aria-pressed", String(i === index));
-				el.style.opacity =
-					nodes[i].group === n.group || edges.has(key(index, i)) ? "1" : ".24";
+				el.parentElement?.classList.toggle(
+					"muted",
+					nodes[i].group !== n.group && !edges.has(key(index, i)),
+				);
+			});
+			svg.querySelectorAll("line").forEach((l) => {
+				const active =
+					l.dataset.from === String(index) || l.dataset.to === String(index);
+				l.classList.toggle("lit", active);
+				l.classList.toggle("muted", !active);
 			});
 		};
 		focusTopic.push(highlight);
@@ -285,7 +498,19 @@ export function atlas(topics: Topic[]) {
 		label.textContent = n.label
 			.split(" · ")[0]
 			.slice(0, Math.min(12, Math.ceil(n.r / 3) + 2));
-		svg.append(c, label);
+		const ring = document.createElementNS(svg.namespaceURI, "ellipse");
+		ring.setAttribute("cx", String(n.x));
+		ring.setAttribute("cy", String(n.y));
+		ring.setAttribute("rx", String(n.r + 4));
+		ring.setAttribute("ry", String(n.r + 4));
+		ring.setAttribute("pathLength", "100");
+		const art = shape("use", {
+			href: `#orb-${tint}`,
+			transform: `translate(${n.x} ${n.y}) scale(${n.r / 100})`,
+			"aria-hidden": "true",
+		});
+		cell.append(c, ring, art, label);
+		svg.append(cell);
 	}
 	view();
 	return box;

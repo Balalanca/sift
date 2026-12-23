@@ -28,10 +28,14 @@ npm.cmd test
 node tests/worker.mjs
 node_modules/.bin/playwright.cmd install chromium --no-shell
 node tests/layout.mjs
+node tests/preview.mjs
+node tests/check-preview.mjs
 node tests/smoke.mjs
 ```
 
-The layout test intercepts every browser request, uses synthetic state, checks four views at three widths and writes screenshots under artifacts. The WordNet step downloads the pinned archive and compiles the offline graph. Skip it to test without suggestions. The fetch step is optional in development. It downloads two pinned public files to ignored artifacts/encoder. Without them the application uses LSA. For the 0.2 diagnostics, run experiments/multilingual.py, experiments/stress.py and experiments/tradeoffs.py with the virtual environment and PYTHONPATH as above.
+The layout test intercepts every browser request, uses synthetic state, checks four views at three widths and writes screenshots under artifacts. The preview script bundles the actual popup with a synthetic in-memory adapter into artifacts/sift-preview.html. Open that file to inspect the interface without the engine or a browser extension reload. The check fails on any network request. Neither the preview nor its fixtures ship in the extension.
+
+The WordNet step downloads the pinned archive and compiles the offline graph. Skip it to test without suggestions. The fetch step is optional in development. It downloads two pinned public files to ignored artifacts/encoder. Without them the application uses LSA. For the 0.2 diagnostics, run experiments/multilingual.py, experiments/stress.py and experiments/tradeoffs.py with the virtual environment and PYTHONPATH as above.
 
 For [PyInstaller](https://pyinstaller.org/en/stable/) packaging, start with a clean artifacts/v05/dist output path. Install packaging/windows/requirements.lock into the virtual environment. Run packaging/windows/compiler.ps1 to fetch and verify [NSIS](https://nsis.sourceforge.io/Download), then packaging/windows/build.ps1 to create both deliverables. Without the compiler only the portable archive builds. Set SIFT_BUNDLE to the absolute extracted Sift directory before running tests/smoke.mjs against the executable. Leave it unset for source tests. SIFT_BROWSER=msedge selects installed Edge. SIFT_TEST_LAUNCHER=1 runs the normal bundled launcher. The optional preview GitHub workflow builds both packages on a disposable Windows runner and tests setup, reinstall and removal before artifact upload. Manual runs and changes to the manifest, packaging scripts or preview workflow on main only upload artifacts. Pushing the exact v0.5.0-preview tag also publishes a GitHub prerelease after Windows verification and checksum validation.
 
