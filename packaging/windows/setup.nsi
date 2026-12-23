@@ -3,16 +3,16 @@ RequestExecutionLevel user
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "LogicLib.nsh"
-Name "Sift 0.3.0 Preview"
+Name "Sift 0.4.0 Preview"
 !ifdef SIFT_TEST_DIR
 OutFile "${SIFT_TEST_DIR}\sandbox.exe"
 !else
-OutFile "..\..\artifacts\Sift-0.3.0-Setup.exe"
+OutFile "..\..\artifacts\Sift-0.4.0-Setup.exe"
 !endif
 InstallDir "$LOCALAPPDATA\Programs\Sift"
 SetCompressor zlib
 BrandingText "Sift • Less noise. Better discoveries."
-!define SRC "..\..\artifacts\v03\dist\Sift"
+!define SRC "..\..\artifacts\v04\dist\Sift"
 !define APPKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Sift"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define MUI_WELCOMEPAGE_TEXT "Install Sift for this Windows user. Close any running Sift window first.$\r$\n$\r$\nAfter setup, open Extensions in Chrome or Edge, enable Developer mode, select Load unpacked and choose the extension folder shown by Sift."
@@ -35,7 +35,7 @@ Section "Sift and unpacked extension" Core
 !ifndef SIFT_TEST_DIR
  CreateShortcut "$SMPROGRAMS\Sift.lnk" "$INSTDIR\Sift.exe"
  WriteRegStr HKCU "${APPKEY}" "DisplayName" "Sift Preview"
- WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.3.0"
+ WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.4.0"
  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\Sift.exe"
  WriteRegStr HKCU "${APPKEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
  ReadRegStr $0 HKCU "${RUNKEY}" "Sift"
@@ -79,7 +79,7 @@ Section "Uninstall"
  DeleteRegKey HKCU "${APPKEY}"
  Delete "$SMPROGRAMS\Sift.lnk"
 !endif
- !include "..\..\artifacts\v03\uninstall-files.nsh"
+ !include "..\..\artifacts\v04\uninstall-files.nsh"
  Delete "$INSTDIR\Uninstall.exe"
  RMDir "$INSTDIR"
 SectionEnd

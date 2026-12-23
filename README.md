@@ -11,7 +11,8 @@ Sift is a local-first YouTube discovery experiment for Windows. It learns separa
 
 * Import JSON watch history or a supported Takeout ZIP. Repeat imports merge events.
 * Explore an Atlas of related interests and their monthly activity. Save, rate, undo or block directly from the popup. The YouTube integration uses explicit feedback only.
-* Rank the starter collection, import independent JSON catalogues or choose **Find more videos online** to search community submissions. It uses public links and verifies creator metadata with YouTube. The optional YouTube Data API gateway is disconnected.
+* Rank the starter collection, import independent JSON catalogues or choose **Find more videos online** to search community submissions. It uses public links and verifies creator metadata with YouTube.
+* **Search YouTube** runs only when you submit a public topic after reviewing the [privacy policy](extension/public/privacy.html). The preview supports three new searches per installation and ten shared per Pacific day. Results appear in YouTube order and stay outside local ranking.
 * Suggest topics offline with WordNet. Review recent feedback, run a private chronological replay and export or delete the local profile. No browser history permissions. No accounts. Thumbnail requests go directly to YouTube.
 
 ```mermaid
@@ -31,4 +32,4 @@ flowchart LR
 
 [Chronological evaluation](docs/EVALUATION.md) on 358 eligible MovieLens profiles found no clear gain in ranking quality from adding time decay. This independent movie benchmark does not measure video satisfaction. Use the [local comparison guide](docs/COMPARISON.md) to evaluate actual discoveries without sharing history.
 
-[Windows release notes](docs/RELEASE_NOTES.md) · Development preview only. No public release or hosted service.
+[Windows release notes](docs/RELEASE_NOTES.md) · [Unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.4.0-preview)

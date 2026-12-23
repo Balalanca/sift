@@ -8,8 +8,7 @@ from fastapi import HTTPException
 
 from .takeout import ID
 
-# The developer sets a public Worker origin only after staging and policy checks.
-ORIGIN = ""
+ORIGIN = "https://sift-discovery.avictor-militaru.workers.dev"
 
 
 def enabled() -> bool:
@@ -29,6 +28,11 @@ def search(db: sqlite3.Connection, client: httpx.Client, topic: str) -> dict:
         ).fetchone()
         if not row:
             response = client.post(ORIGIN + "/install", json={}, timeout=6)
+            if response.status_code == 429:
+                raise HTTPException(
+                    429,
+                    "Registration limit reached. Try after midnight Pacific time. Preview capacity is limited.",
+                )
             response.raise_for_status()
             token = response.json()["token"]
             if not re.fullmatch(r"[a-f0-9]{64}", token):
@@ -49,21 +53,37 @@ def search(db: sqlite3.Connection, client: httpx.Client, topic: str) -> dict:
         if response.status_code == 401:
             db.execute("DELETE FROM public_cache WHERE key=?", (key,))
             db.commit()
+            raise HTTPException(
+                503, "Search registration expired. Search again to reconnect."
+            )
+        if response.status_code == 403:
+            raise HTTPException(403, "Search access disabled for this installation.")
         response.raise_for_status()
         payload = response.json()
         videos = []
-        for result in payload["videos"][:25]:
-            if (
+        results = payload["videos"]
+        remaining = payload["remaining"]
+        if (
+            not isinstance(results, list)
+            or len(results) > 25
+            or type(remaining) is not int
+            or not 0 <= remaining <= 3
+        ):
+            raise ValueError
+        for result in results:
+            if not (
                 re.fullmatch(ID, result["id"])
                 and isinstance(result["title"], str)
                 and isinstance(result["creator"], str)
             ):
-                videos.append({k: result[k] for k in ("id", "title", "creator")})
-        return dict(videos=videos, remaining=int(payload["remaining"]))
+                raise ValueError
+            videos.append({k: result[k] for k in ("id", "title", "creator")})
+        return dict(videos=videos, remaining=remaining)
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 429:
             raise HTTPException(
-                429, "Shared search budget or request limit reached. Try later."
+                429,
+                "Search paused or daily limit reached. Daily allowances reset at midnight Pacific time.",
             ) from exc
         raise HTTPException(503, "YouTube search temporarily unavailable.") from exc
     except (httpx.HTTPError, TypeError, KeyError, ValueError) as exc:

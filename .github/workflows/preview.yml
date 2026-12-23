@@ -1,5 +1,8 @@
 name: Build and verify Windows preview
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v0.4.0-preview']
 permissions:
   contents: read
 jobs:
@@ -31,9 +34,28 @@ jobs:
           name: sift-windows-preview
           if-no-files-found: error
           path: |
-            artifacts/Sift-0.3.0-Setup.exe
-            artifacts/Sift-0.3.0.zip
-            artifacts/Sift-0.3.0-extension.zip
+            artifacts/Sift-0.4.0-Setup.exe
+            artifacts/Sift-0.4.0.zip
+            artifacts/Sift-0.4.0-extension.zip
             artifacts/SHA256SUMS.txt
             artifacts/RELEASE_NOTES.md
             artifacts/INSTALLATION.md
+  prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.4.0-preview'
+    needs: preview
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sift-windows-preview
+          path: assets
+      - working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --strict -c SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
+            --title "Sift 0.4.0 Windows preview (unsigned)" --notes-file RELEASE_NOTES.md \
+            Sift-0.4.0-Setup.exe Sift-0.4.0.zip Sift-0.4.0-extension.zip SHA256SUMS.txt INSTALLATION.md RELEASE_NOTES.md

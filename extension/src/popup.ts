@@ -275,7 +275,109 @@ function importer() {
 	}
 	main.append(section);
 }
+function link(label: string, url: string) {
+	const a = element("a", label);
+	a.href = url;
+	a.target = "_blank";
+	a.rel = "noreferrer";
+	return a;
+}
+function youtube() {
+	const panel = element("details", "", "youtube");
+	panel.append(element("summary", "Search YouTube"));
+	const form = element("form");
+	const source = link("", "https://www.youtube.com/");
+	const logo = element("img");
+	logo.src = "youtube.png";
+	logo.alt = "YouTube";
+	logo.height = 20;
+	source.append(logo);
+	const intro = element("div", "", "row");
+	intro.append(
+		source,
+		element(
+			"small",
+			"Up to 3 new searches per installation and 10 shared each day. Resets at midnight Pacific.",
+		),
+	);
+	const input = element("input");
+	input.type = "text";
+	input.autocomplete = "off";
+	input.ariaLabel = "Public YouTube topic";
+	input.placeholder = "Enter a public topic";
+	input.maxLength = 64;
+	input.required = true;
+	const consent = element("input");
+	consent.type = "checkbox";
+	consent.required = true;
+	const label = element("label");
+	label.append(
+		consent,
+		" I accept ",
+		link("YouTube’s Terms of Service", "https://www.youtube.com/t/terms"),
+		" and the ",
+		link("Sift privacy policy", "privacy.html"),
+		".",
+	);
+	const send = element("button", "Search YouTube", "primary");
+	send.type = "submit";
+	const status = element("p");
+	status.setAttribute("role", "status");
+	const results = element("ol");
+	results.ariaLabel = "YouTube results";
+	form.append(
+		intro,
+		input,
+		element(
+			"p",
+			"Sift sends this topic and an installation token through Cloudflare to search via YouTube API Services. Google receives the topic. Cached results may be shared.",
+		),
+		label,
+		send,
+		status,
+	);
+	form.onsubmit = async (event) => {
+		event.preventDefault();
+		if (busy || !consent.checked) return;
+		const topic = input.value.trim();
+		if (!/^[\p{L}\p{M}\p{N} .,'-]{2,64}$/u.test(topic)) {
+			status.textContent =
+				"Use 2–64 letters, numbers, spaces, periods, commas, apostrophes or hyphens.";
+			input.focus();
+			return;
+		}
+		busy = true;
+		send.disabled = true;
+		status.textContent = "Searching YouTube…";
+		try {
+			const r = await call<{ videos: Video[]; remaining: number }>("youtube", {
+				topic,
+				consent: true,
+			});
+			results.replaceChildren();
+			for (const video of r.videos) {
+				const item = element("li");
+				item.append(
+					link(video.title, `https://www.youtube.com/watch?v=${video.id}`),
+					element("small", video.creator),
+				);
+				results.append(item);
+			}
+			status.textContent = `${r.videos.length || "No"} results for “${topic}” · ${r.remaining} new searches left today. Cached searches are free.`;
+		} catch (error) {
+			status.textContent =
+				(error instanceof Error ? error.message : "Start Sift to reconnect.") +
+				(results.childElementCount ? " Showing previous results." : "");
+		} finally {
+			busy = false;
+			send.disabled = false;
+		}
+	};
+	panel.append(form, results);
+	main.append(panel);
+}
 function discovery() {
+	if (state.gateway) youtube();
 	const details = element("details");
 	details.append(element("summary", "Find more videos online"));
 	const topic = element("input");
@@ -376,42 +478,6 @@ function discovery() {
 		submit,
 		element("small", `  ${state.remaining} online lookups left today (UTC)`),
 	);
-	if (state.gateway) {
-		const shelf = element("section");
-		details.append(
-			element(
-				"p",
-				"YouTube search sends only your topic and installation credential to the shared gateway. Results are separate from your local selection.",
-			),
-			button("Search YouTube", async () => {
-				if (busy) return;
-				busy = true;
-				shelf.replaceChildren(element("p", "Searching…"));
-				try {
-					const r = await call<{ videos: Video[]; remaining: number }>(
-						"youtube",
-						{ topic: topic.value.trim() },
-					);
-					shelf.replaceChildren(
-						element("h2", "YouTube search"),
-						element("p", `${r.remaining} searches remaining`),
-					);
-					for (const v of r.videos) {
-						const a = element("a", v.title);
-						a.target = "_blank";
-						a.rel = "noreferrer";
-						a.href = `https://www.youtube.com/watch?v=${v.id}`;
-						shelf.append(a, element("p", v.creator));
-					}
-				} catch (error) {
-					shelf.replaceChildren(element("p", String(error)));
-				} finally {
-					busy = false;
-				}
-			}),
-			shelf,
-		);
-	}
 	main.append(details);
 }
 function settings() {
@@ -591,7 +657,7 @@ function settings() {
 		element("h2", "Local data"),
 		element(
 			"p",
-			`Sift 0.3.0 · Community search available on request. YouTube Data API gateway ${state.gateway ? "configured" : "disconnected"}. Thumbnails load from YouTube.`,
+			`Sift 0.4.0 · Community search available on request. YouTube Data API gateway ${state.gateway ? "configured" : "disconnected"}. Thumbnails load from YouTube.`,
 		),
 		button("Rebuild", () =>
 			run(async () => {

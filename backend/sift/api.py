@@ -9,6 +9,7 @@ import httpx
 import ijson
 from fastapi import Body, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
+from pydantic import StrictBool
 
 from . import concepts, gateway
 from .db import database
@@ -32,6 +33,10 @@ TABLES = (
     "actions",
     "preferences",
 )
+
+
+class YouTubeSearch(Search, extra="forbid"):
+    consent: StrictBool = False
 
 
 def create_app(path: Path) -> FastAPI:
@@ -75,7 +80,7 @@ def create_app(path: Path) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.3.0"}
+        return {"status": "ok", "version": "0.4.0"}
 
     @app.post("/session")
     def session():
@@ -203,7 +208,9 @@ def create_app(path: Path) -> FastAPI:
         return {"terms": concepts.expand(search.topic)}
 
     @app.post("/youtube")
-    def youtube(search: Search):
+    def youtube(search: YouTubeSearch):
+        if not search.consent:
+            raise HTTPException(403, "Review the YouTube search terms first.")
         with lock, database(path) as db, httpx.Client(trust_env=False) as client:
             return gateway.search(db, client, search.topic.strip())
 

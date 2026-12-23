@@ -101,3 +101,51 @@ test("YouTube single page navigation without passive messages", () => {
 	assert.equal(w.document.querySelector("#sift-feedback"), null);
 	w.close();
 });
+test("YouTube search requires consent, preserves order and survives quota errors", async () => {
+	const w = popup();
+	const queries = [];
+	w.fetch = async (url, options) => {
+		if (url.endsWith("/session")) return Response.json({ token: "testing" });
+		if (url.endsWith("/state"))
+			return Response.json({
+				gateway: true,
+				stats: { events: 0 },
+				interests: [],
+				feed: [],
+			});
+		assert.ok(url.endsWith("/youtube"));
+		queries.push(JSON.parse(options.body));
+		if (queries.length > 1)
+			return Response.json({ detail: "Daily limit reached" }, { status: 429 });
+		return Response.json({
+			remaining: 1,
+			videos: [
+				{ id: "abcdefghijk", title: "<b>Zulu</b>", creator: "A" },
+				{ id: "12345678901", title: "Alpha", creator: "B" },
+			],
+		});
+	};
+	w.eval(read("popup.js"));
+	await tick();
+	const form = w.document.querySelector(".youtube form");
+	const submit = () =>
+		form.dispatchEvent(new w.Event("submit", { cancelable: true }));
+	form.querySelector("input").value = " pottery ";
+	submit();
+	assert.equal(queries.length, 0);
+	form.querySelector("[type=checkbox]").checked = true;
+	submit();
+	submit();
+	await tick();
+	assert.deepEqual(queries, [{ topic: "pottery", consent: true }]);
+	assert.deepEqual(
+		[...w.document.querySelectorAll("li a")].map((a) => a.textContent),
+		["<b>Zulu</b>", "Alpha"],
+	);
+	assert.equal(w.document.querySelector("li b"), null);
+	submit();
+	await tick();
+	assert.match(form.textContent, /Daily limit reached/);
+	assert.equal(w.document.querySelectorAll("li a").length, 2);
+	w.close();
+});

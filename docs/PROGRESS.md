@@ -1,4 +1,9 @@
 # Development log
+## Connected Windows preview 0.4.0
+Search YouTube is an optional form with its own public topic, privacy disclosure, terms and consent. The local engine checks consent before registration and keeps search responses separate from model inputs. The Worker retains the 10 shared and 3 per-installation daily limits. No cloud credentials ship. Network registration has a separate limit of three per Pacific day.
+
+All 15 public starter links matched their subjects and creators via oEmbed. Local checks passed for 22 Python tests, 10 Node tests, Ruff, mypy, TypeScript, Biome and a workerd exercise with three clients and one mocked upstream request. Synthetic replay returned 0.75 recall at four across the six baseline combinations. The release guard caught an intermediate CSS change during packaging. Rebuild before installation. The version-specific preview workflow requires Windows setup, reinstall, browser smoke, uninstall and digest verification before prerelease publication.
+
 ## Installed workflow verification
 Preview run 2 passed setup, reinstall and Chromium smoke on a disposable Windows runner. After removal the registry provider threw on the expected missing startup property. Use a null default for absence, check the exact launcher path while installed and test normal uninstaller self-removal. Verified that the staging configuration matches the deployed Worker and that the isolated test client keeps search results outside training.
 

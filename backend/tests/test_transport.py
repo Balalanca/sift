@@ -19,7 +19,7 @@ def test_transport_separates_api_and_training(tmp_path, monkeypatch):
         return httpx.Response(
             200,
             json={
-                "remaining": 4,
+                "remaining": 2,
                 "videos": [dict(id="abcdefghijk", title="Demo", creator="Studio")],
             },
         )
@@ -31,7 +31,7 @@ def test_transport_separates_api_and_training(tmp_path, monkeypatch):
         httpx.Client(transport=httpx.MockTransport(serve)) as client,
     ):
         for _ in range(2):
-            assert search(db, client, "public topic")["remaining"] == 4
+            assert search(db, client, "public topic")["remaining"] == 2
         assert len(calls) == 3
         assert db.execute("SELECT COUNT(*) FROM candidates").fetchone()[0] == 0
     with TestClient(create_app(path), base_url=f"http://{HOST}") as api:
@@ -60,12 +60,17 @@ def test_v1_migration(tmp_path):
         assert not db.execute("SELECT * FROM embeddings").fetchall()
 
 
-def test_offline_gateway_and_reuse(tmp_path):
+def test_offline_gateway_and_reuse(tmp_path, monkeypatch):
+    monkeypatch.setattr(gateway, "ORIGIN", "")
     path = tmp_path / "profile"
     with TestClient(create_app(path), base_url=f"http://{HOST}") as api:
         api.headers["origin"] = ORIGIN
         api.headers["authorization"] = "Bearer " + api.post("/session").json()["token"]
-        assert api.post("/youtube", json={"topic": "pottery"}).status_code == 503
+        assert api.post("/youtube", json={"topic": "pottery"}).status_code == 403
+        assert (
+            api.post("/youtube", json={"topic": "pottery", "consent": True}).status_code
+            == 503
+        )
         assert (
             api.post("/discover", json={"topic": "https://bad.example"}).status_code
             == 422
@@ -77,3 +82,46 @@ def test_offline_gateway_and_reuse(tmp_path):
         assert api.post("/catalogue", json=items).json()["added"] == 16
         assert api.post("/discover", json={}).json()["local"]
         assert api.post("/state").json()["remaining"] == 8
+
+
+def test_registration_and_search_failures(tmp_path):
+    replies = iter(
+        [
+            httpx.Response(429),
+            httpx.Response(200, json={"token": "b" * 64}),
+            httpx.Response(429),
+            httpx.Response(
+                200,
+                json={
+                    "videos": [
+                        {"id": "abcdefghijk", "title": "OK", "creator": "A"},
+                        {},
+                    ],
+                    "remaining": 1,
+                },
+            ),
+            httpx.Response(403),
+            httpx.Response(401),
+        ]
+    )
+    import pytest
+    from fastapi import HTTPException
+
+    with (
+        database(tmp_path / "profile") as db,
+        httpx.Client(
+            transport=httpx.MockTransport(lambda req: next(replies))
+        ) as client,
+    ):
+        for code, detail in [
+            (429, "Registration limit"),
+            (429, "Search paused"),
+            (503, "unchanged"),
+            (403, "disabled"),
+            (503, "expired"),
+        ]:
+            with pytest.raises(HTTPException) as error:
+                search(db, client, "pottery")
+            assert error.value.status_code == code
+            assert detail in error.value.detail
+        assert not db.execute("SELECT * FROM public_cache").fetchall()

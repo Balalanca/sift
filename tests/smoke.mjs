@@ -94,7 +94,7 @@ try {
 	if (bundled)
 		assert.match(await page.locator("main").textContent(), /MiniLM-int8/);
 	await page.getByText("Discover", { exact: true }).click();
-	await page.locator("summary").click();
+	await page.getByText("Find more videos online").click();
 	await page
 		.locator('input[aria-label="Topic to share with public search"]')
 		.fill("Pottery");
@@ -103,10 +103,41 @@ try {
 		await page.getByText("porcelain", { exact: true }).waitFor();
 	}
 	assert.equal(
-		await page.locator("details input[type=checkbox]").isChecked(),
+		await page.locator("details[open] input[type=checkbox]").isChecked(),
 		false,
 	);
-	await page.locator("summary").click();
+	await page.getByText("Find more videos online").click();
+	const search = page.locator(".youtube");
+	await search.locator("summary").click();
+	let queries = 0;
+	await page.route("http://127.0.0.1:49321/youtube", (route) => {
+		queries++;
+		assert.deepEqual(route.request().postDataJSON(), {
+			topic: "Pottery",
+			consent: true,
+		});
+		return route.fulfill({
+			json: {
+				remaining: 2,
+				videos: [
+					{ id: "abcdefghijk", title: "Throwing clay", creator: "Studio" },
+				],
+			},
+		});
+	});
+	await search.getByRole("textbox").fill("Pottery");
+	await search.locator("button").click();
+	assert.equal(queries, 0);
+	await search.getByRole("checkbox").check();
+	await search.locator("button").click();
+	await search.getByText("Throwing clay").waitFor();
+	assert.equal(queries, 1);
+	await page.screenshot({ path: "artifacts/youtube.png" });
+	assert.equal(
+		await search.locator("li a").getAttribute("href"),
+		"https://www.youtube.com/watch?v=abcdefghijk",
+	);
+	await search.locator("summary").click();
 	// Exercise the real isolated content script and service worker against local HTML.
 	const video = await context.newPage();
 	await video.route("**/*", (route) =>
