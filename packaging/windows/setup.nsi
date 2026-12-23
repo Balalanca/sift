@@ -17,13 +17,14 @@ BrandingText "Sift • Less noise. Better discoveries."
 !define EDGEHOST "Software\Microsoft\Edge\NativeMessagingHosts\app.sift.engine"
 !define CHROMEHOST "Software\Google\Chrome\NativeMessagingHosts\app.sift.engine"
 !define RUNKEY "Software\Microsoft\Windows\CurrentVersion\Run"
-!define MUI_WELCOMEPAGE_TEXT "Install Sift for this Windows user. Close any running Sift window first.$\r$\n$\r$\nAfter setup, open Extensions in Chrome or Edge, enable Developer mode, select Load unpacked and choose the extension folder shown by Sift."
-!insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_COMPONENTS
+!include "nsDialogs.nsh"
+!include "WinMessages.nsh"
+AutoCloseWindow true
+Var SetupGuide
+Var StartChoice
+Var OpenGuide
+Page custom SetupPage SaveSetup
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\Sift.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "Start Sift"
-!insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
@@ -38,6 +39,7 @@ Section "Sift and unpacked extension" Core
  WriteRegStr HKCU "${EDGEHOST}" "" "$INSTDIR\native.json"
  WriteRegStr HKCU "${CHROMEHOST}" "" "$INSTDIR\native.json"
  CreateShortcut "$SMPROGRAMS\Sift.lnk" "$INSTDIR\Sift.exe"
+ CreateShortcut "$SMPROGRAMS\Sift Setup.lnk" "$INSTDIR\Setup.html"
  WriteRegStr HKCU "${APPKEY}" "DisplayName" "Sift Preview"
  WriteRegStr HKCU "${APPKEY}" "DisplayVersion" "0.9.7"
  WriteRegStr HKCU "${APPKEY}" "DisplayIcon" "$INSTDIR\Sift.exe"
@@ -53,6 +55,69 @@ Section "Start Sift when I sign in" Startup
  WriteRegStr HKCU "${RUNKEY}" "Sift" '"$INSTDIR\Sift.exe" --auto'
 SectionEnd
 !endif
+Function SetupPage
+ !insertmacro MUI_HEADER_TEXT "Install Sift" "Chrome and Edge  •  Windows 64-bit"
+ nsDialogs::Create 1018
+ Pop $0
+ ${If} $0 == error
+   Abort
+ ${EndIf}
+ ${NSD_CreateLabel} 0 0 100% 30u "Sift installs the extension files and a local app for this Windows account. Finish adding the extension in your browser after installation."
+ Pop $0
+ ${NSD_CreateCheckbox} 0 38u 100% 15u "Open setup instructions and copy the extension folder path"
+ Pop $SetupGuide
+ ${NSD_Check} $SetupGuide
+ ${NSD_CreateCheckbox} 0 59u 100% 15u "Start Sift when I sign in"
+ Pop $StartChoice
+!ifndef SIFT_TEST_DIR
+ ${If} ${SectionIsSelected} ${Startup}
+   ${NSD_Check} $StartChoice
+ ${EndIf}
+!endif
+ ${NSD_CreateLabel} 0 86u 100% 24u "You can leave sign-in off. Sift starts on demand when you open the extension or rate a video."
+ Pop $0
+ ${NSD_CreateLabel} 0 119u 100% 20u "Already installed? Close Sift before updating. Your profile stays in place."
+ Pop $0
+ nsDialogs::Show
+FunctionEnd
+
+Function SaveSetup
+ ${NSD_GetState} $SetupGuide $OpenGuide
+!ifndef SIFT_TEST_DIR
+ ${NSD_GetState} $StartChoice $0
+ ${If} $0 == ${BST_CHECKED}
+   !insertmacro SelectSection ${Startup}
+ ${Else}
+   !insertmacro UnselectSection ${Startup}
+ ${EndIf}
+!endif
+FunctionEnd
+
+!ifndef SIFT_TEST_DIR
+Function CopyFolderPath
+   ; A private edit control uses standard Unicode copy. No clipboard reads.
+   StrCpy $1 "$INSTDIR\extension"
+   System::Call 'user32::CreateWindowExW(i 0, w "EDIT", w r1, i 0x80000000, i 0, i 0, i 0, i 0, p 0, p 0, p 0, p 0) p.r0'
+   ${If} $0 != 0
+     SendMessage $0 ${EM_SETSEL} 0 -1
+     SendMessage $0 ${WM_COPY} 0 0
+     System::Call 'user32::DestroyWindow(p r0)'
+   ${EndIf}
+FunctionEnd
+
+Function .onInstSuccess
+ IfSilent done
+ ${If} $OpenGuide == ${BST_CHECKED}
+   Call CopyFolderPath
+   ClearErrors
+   ExecShell "open" "$INSTDIR\Setup.html"
+   IfErrors 0 done
+   MessageBox MB_OK "Open Sift Setup from the Start menu, or open $INSTDIR\Setup.html in Chrome or Edge."
+ ${EndIf}
+ done:
+FunctionEnd
+!endif
+
 Function .onInit
  ${IfNot} ${RunningX64}
   MessageBox MB_OK "Sift requires 64-bit Windows."
@@ -91,6 +156,7 @@ Section "Uninstall"
  StrCmp $0 "$INSTDIR\native.json" 0 +2
  DeleteRegKey HKCU "${CHROMEHOST}"
  Delete "$SMPROGRAMS\Sift.lnk"
+ Delete "$SMPROGRAMS\Sift Setup.lnk"
 !endif
  !include "..\..\artifacts\v097\uninstall-files.nsh"
  Delete "$INSTDIR\Uninstall.exe"

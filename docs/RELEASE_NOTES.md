@@ -1,5 +1,7 @@
 # Sift 0.9.7 • Windows x64 unsigned preview
 
+**Installer revision 2** simplifies first-time setup. Click Install to register the app for both browsers, copy the folder path and open a local guide. The guide and clipboard option can be disabled. Complete Load unpacked yourself in each browser. Already running 0.9.7? No update is required.
+
 This build pairs a local Windows engine with the matching unpacked browser extension. Choose the installer for on-demand launch or the portable ZIP for manual launch. The extension-only ZIP requires the matching engine. Reload the extension and refresh existing YouTube tabs after upgrading.
 
 * With an older or sparse history, Discover offers to import recent history or try 75% exploration. Pick for me places the navigation above the video so it stays within easy reach.

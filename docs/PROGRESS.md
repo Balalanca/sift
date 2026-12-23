@@ -1,4 +1,12 @@
 # Development log
+## 0.9.7 guided installer revision 2
+
+The installer now offers one Install screen and opens a local guide with a copyable folder path. Chrome and Edge still require Load unpacked. In isolated launches both browsers opened a new tab instead of the internal extensions address. The guide gives menu directions and a manual fallback. This revision keeps the existing app and browser identity. No engine update is needed for current 0.9.7 users.
+
+The first hosted run stopped before publication because the isolated clipboard test did not include LogicLib. The full installer already included it. The corrected test harness compiled locally.
+
+The guide passed in Chrome, Edge and Chromium with network requests blocked, a simulated clipboard, special characters in folder names and three viewport widths. The synthetic source browser test, UI, worker, preview and ranking checks passed along with 161 Python and 20 JavaScript tests. The disposable installer test verified 1,563 file hashes and preserved an unrelated file. The hosted runner tests the native clipboard routine separately and verifies that silent installation leaves its test value untouched.
+
 ## 0.9.7 sparse histories
 
 The original 2022 synthetic history could not ground the default familiar mix after a live public refill. Discover now offers a recent import or an explicit move to 75% exploration. The same test on the packaged Edge build returned 11 picks after the change in 25.8 seconds total, without enabling recurring channel lookups. The count and duration depend on stock and hardware. Pick for me now places its navigation above the card.

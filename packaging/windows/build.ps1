@@ -21,6 +21,7 @@ New-Item -ItemType Directory -Force "$destination/extension","$destination/encod
 .venv/Scripts/python scripts/build_wordnet.py
 if ($LASTEXITCODE) {throw 'WordNet build failed'}
 Copy-Item artifacts/wordnet.sqlite,artifacts/WORDNET-LICENSE.txt $destination -Force
+Copy-Item packaging/windows/Setup.html $destination -Force
 Copy-Item packaging/windows/native.json $destination -Force
 Copy-Item extension/dist/* "$destination/extension" -Force
 Copy-Item artifacts/encoder/onnx/model_quint8_avx2.onnx "$destination/encoder/onnx" -Force

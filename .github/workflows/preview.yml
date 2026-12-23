@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['extension/public/manifest.json', 'packaging/windows/**', '.github/workflows/preview.yml']
-    tags: ['v0.9.7-preview']
+    tags: ['v0.9.7-setup.2.1-preview']
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,7 @@ jobs:
       - run: node tests/atlas-stress.mjs
       - run: node tests/preview.mjs
       - run: node tests/check-preview.mjs
+      - run: node tests/setup-guide.mjs
       - run: ./packaging/windows/compiler.ps1
       - run: ./packaging/windows/build.ps1
       - run: .venv/Scripts/python -m pytest backend
@@ -51,7 +52,7 @@ jobs:
             artifacts/RELEASE_NOTES.md
             artifacts/INSTALLATION.md
   prerelease:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.9.7-preview'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.9.7-setup.2.1-preview'
     needs: preview
     runs-on: ubuntu-latest
     permissions:
@@ -67,5 +68,5 @@ jobs:
         run: |
           sha256sum --strict -c SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Sift 0.9.7 Windows preview (unsigned)" --notes-file RELEASE_NOTES.md \
+            --title "Sift 0.9.7 · Guided Windows setup (unsigned)" --notes-file RELEASE_NOTES.md \
             Sift-0.9.7-Setup.exe Sift-0.9.7.zip Sift-0.9.7-extension.zip SHA256SUMS.txt INSTALLATION.md RELEASE_NOTES.md

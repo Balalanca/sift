@@ -2,9 +2,12 @@
 
 This unsigned test build includes the local engine, the multilingual model and a Manifest V3 extension. Use only a trusted build. There is no public store release.
 
-1. Run Sift-0.9.7-Setup.exe for your Windows user. Review the Start at sign-in checkbox. The installer targets the Sift directory under %LOCALAPPDATA%\Programs. Alternatively, extract the entire Sift-0.9.7.zip to a permanent local folder outside cloud sync and double-click Sift.exe.
-2. The installer registers app.sift.engine for Edge and Chrome under your account. Allow Sift to communicate with native applications. Close the setup launcher after locating the extension folder. Opening the extension or submitting feedback starts the engine invisibly. It exits after two idle minutes. The optional sign-in launch also runs invisibly. Portable users must keep Sift.exe open.
-3. In Chrome open chrome://extensions or in Edge open edge://extensions. Turn on Developer mode, select Load unpacked and select `%LOCALAPPDATA%\Programs\Sift\extension` for the installer, or the extracted extension folder containing manifest.json. Pin Sift from the Extensions menu. This is a developer testing method.
+1. [Download the Windows installer](https://github.com/Balalanca/sift/releases/download/v0.9.7-setup.2.1-preview/Sift-0.9.7-Setup.exe) and select **Install**. Leave the setup guide checked to copy the extension folder path to your clipboard and open instructions. Start at sign-in is optional.
+2. In Chrome or Edge, open **Menu → Extensions → Manage extensions**. Enable **Developer mode** and select **Load unpacked**. Paste with **Ctrl + V** in the Folder box and choose **Select Folder**. If the path was overwritten, use **Copy path** on the guide. Open **Sift Setup** from the Windows Start menu to return to it.
+3. Allow Sift to communicate with its local app. Pin Sift from the Extensions menu. Repeat step 2 for a second browser. The installed app starts invisibly when needed. No launcher window is required.
+
+   **Manual setup** — Open `chrome://extensions` or `edge://extensions`. Select `%LOCALAPPDATA%\Programs\Sift\extension` for the installer. Portable users should extract the entire Sift-0.9.7.zip outside cloud sync, open Setup.html, load the extracted extension folder and keep Sift.exe running.
+
 4. Open Sift. Try the starter collection or visit https://takeout.google.com/, deselect all, select YouTube and YouTube Music, include only history and choose JSON in the format settings. Export and download. Choose watch-history.json or a matching Takeout ZIP under 512 MiB. For larger imports, use Open import in a separate tab and leave that tab open. For unrecognized archive names, extract and choose the history JSON directly. Reimport to add new events.
 5. After import, choose **Enable automatic refills** to build your first feed from a public index and public YouTube feeds. The optional regular channels checkbox uses public channel IDs from your history. Keep Sift open while the first titles arrive. To stay offline, choose **Import a local catalogue** instead and disable thumbnails under Settings. Starter examples stay separate from your recommendations.
 
