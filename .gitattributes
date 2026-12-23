@@ -1,0 +1,6 @@
+# Keep formatter input consistent on Windows and Unix checkouts.
+*.ts text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.py text eol=lf
+*.png binary

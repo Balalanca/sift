@@ -1,4 +1,7 @@
 # Development log
+## Hosted Windows validation
+The first hosted run passed the backend checks and stopped at Biome. Reproduced the lint failure with a CRLF copy of build.mjs. Pin formatter input to LF on checkout. The installed preview registered startup and handled a local Takeout import and duplicate reimport. Private data and per-user results remain outside this repository.
+
 ## 0.3 Windows verification
 Repaired the missing PyInstaller invocation in build.ps1. Built the engine from source and ran packaging with -ReuseEngine. The portable ZIP passed integrity checks and all 1,557 files matched the staging directory. Tested a separate NSIS build with registry, shortcut and startup operations disabled both in an empty directory and over the verified 0.2.0 portable contents. Each install matched all 1,557 files. Both removals preserved an unrelated sentinel. These tests do not exercise the production installer on a clean Windows profile.
 
