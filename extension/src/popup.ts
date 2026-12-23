@@ -285,6 +285,12 @@ function link(label: string, url: string) {
 function youtube() {
 	const panel = element("details", "", "youtube");
 	panel.append(element("summary", "Search YouTube"));
+	const standalone = location.search === "?youtube";
+	panel.open = standalone;
+	if (!standalone)
+		panel.append(
+			link("Keep search open in a separate tab ↗", "popup.html?youtube"),
+		);
 	const form = element("form");
 	const source = link("", "https://www.youtube.com/");
 	const logo = element("img");
@@ -363,10 +369,15 @@ function youtube() {
 				);
 				results.append(item);
 			}
-			status.textContent = `${r.videos.length || "No"} results for “${topic}” · ${r.remaining} new searches left today. Cached searches are free.`;
+			const count = r.videos.length;
+			status.textContent = `${count || "No"} ${count === 1 ? "result" : "results"} for “${topic}” · ${r.remaining} new ${r.remaining === 1 ? "search" : "searches"} left today. Cached searches are free.`;
 		} catch (error) {
 			status.textContent =
-				(error instanceof Error ? error.message : "Start Sift to reconnect.") +
+				(error instanceof TypeError
+					? "Start Sift to reconnect."
+					: error instanceof Error
+						? error.message
+						: "Search unavailable.") +
 				(results.childElementCount ? " Showing previous results." : "");
 		} finally {
 			busy = false;
@@ -730,6 +741,14 @@ function render() {
 			);
 		if (!state.saved.length)
 			main.append(element("p", "Save a discovery to keep it here."));
+		return;
+	}
+	if (location.search === "?youtube" && state.gateway) {
+		document.querySelector("nav")?.setAttribute("hidden", "");
+		document.title = "Search YouTube · Sift";
+		document.body.classList.add("search-tab");
+		youtube();
+		main.append(link("Open local discoveries ↗", "popup.html"));
 		return;
 	}
 	const refresh = button(

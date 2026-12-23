@@ -109,6 +109,14 @@ try {
 	await page.getByText("Find more videos online").click();
 	const search = page.locator(".youtube");
 	await search.locator("summary").click();
+	const opened = context.waitForEvent("page");
+	await search.getByText("Keep search open", { exact: false }).click();
+	const standalone = await opened;
+	await standalone.getByRole("textbox").waitFor();
+	assert.equal(new URL(standalone.url()).search, "?youtube");
+	assert.equal(await standalone.getByRole("checkbox").isChecked(), false);
+	assert.equal(await standalone.locator("article").count(), 0);
+	await standalone.close();
 	let queries = 0;
 	await page.route("http://127.0.0.1:49321/youtube", (route) => {
 		queries++;

@@ -1,4 +1,12 @@
 # Development log
+## After the 0.4.0 tag
+The development popup can open an empty YouTube search in a separate tab. Following a result there keeps the list available without persisting it. The form never puts the topic or consent in the URL. Corrected singular result and quota wording and the offline message. New tests exercise the standalone form and verify that the authenticated API rejects missing consent, unexpected data and non-boolean consent. Two engine instances sharing the same synthetic profile required only one registration. Local checks passed for 23 Python tests, 11 Node tests, Ruff, mypy, TypeScript and Biome. The separate tab is outside the tagged build.
+
+## Published 0.4.0
+The [unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.4.0-preview) is available at public commit e69bdbb. The [hosted workflow](https://github.com/Balalanca/sift/actions/runs/51212898765) passed clean setup, reinstall, browser testing, removal and checksum verification. The six public assets include a digest list. The downloaded extension ZIP matched its published digest. Its eight files matched the locally installed copy after normalizing line endings in the HTML and manifest. Independent Windows builds have different binary hashes.
+
+Rebuilt after the intermediate stylesheet change. The in-place upgrade from 0.3.0 preserved the profile hash and startup entry. All 1,559 installed payload files matched the extracted local package. Chromium, Edge and Chrome for Testing passed isolated workflows with a synthetic YouTube response. The installed engine restarted successfully. An explicit public query received the expected registration limit after the earlier staging checks. Leave the limits intact and retry after the Pacific day changes. The existing browser profile still needs a confirmed extension reload.
+
 ## Connected Windows preview 0.4.0
 Search YouTube is an optional form with its own public topic, privacy disclosure, terms and consent. The local engine checks consent before registration and keeps search responses separate from model inputs. The Worker retains the 10 shared and 3 per-installation daily limits. No cloud credentials ship. Network registration has a separate limit of three per Pacific day.
 

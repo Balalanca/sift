@@ -5,7 +5,7 @@ Use the numbered acceptance criteria in [the specification](PROJECT_SPECIFICATIO
 
 **Remaining external acceptance work**
 
-1. Follow [the private trial](COMPARISON.md) with manual browser extension installation. Check actual relevance, unfamiliar creators and repetition. Keep all personal history out of Git.
+1. Reload the installed unpacked extension after upgrading, verify the displayed version and follow [the private trial](COMPARISON.md). Check actual relevance, unfamiliar creators and repetition. Keep all personal history out of Git.
 2. Verify an actual Windows sign-in cycle with startup enabled and disabled, an upgrade from 0.2 and multiple Windows versions. Review distribution rights again before broader release.
 3. Keep the staging secret only in the provider. Recheck policies, quota, branding, retention and consent when changing the search flow. Check sustained traffic and shutdown. Respect Wikimedia denials.
 

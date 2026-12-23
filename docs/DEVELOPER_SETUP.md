@@ -1,4 +1,6 @@
 # Windows development
+Development builds include a separate search tab. Open Discover, expand Search YouTube and choose Keep search open in a separate tab. The tab starts empty and never carries over consent. Use public topics only. The tagged 0.4.0 preview has popup search only.
+
 Use Python 3.13 x64 with Tk and Node 22.17 or newer in the 22 line. At the repository root in PowerShell run
 
 ```powershell

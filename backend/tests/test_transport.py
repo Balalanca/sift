@@ -7,6 +7,52 @@ from sift.db import database
 from sift.gateway import search
 
 
+def test_youtube_route_consent_and_cache_across_restarts(tmp_path, monkeypatch):
+    requests = []
+    client = httpx.Client
+    path = tmp_path / "profile"
+    videos = [
+        dict(id="bbbbbbbbbbb", title="Z", creator="Zulu"),
+        dict(id="aaaaaaaaaaa", title="A", creator="Alpha"),
+    ]
+
+    def serve(request):
+        requests.append(request.url.path)
+        if request.url.path == "/install":
+            assert request.content == b"{}"
+            return httpx.Response(200, json={"token": "b" * 64})
+        assert request.content == b'{"query":"public topic"}'
+        assert request.headers["authorization"] == "Bearer " + "b" * 64
+        return httpx.Response(200, json={"videos": videos, "remaining": 2})
+
+    def isolated(**options):
+        assert options == {"trust_env": False}
+        return client(transport=httpx.MockTransport(serve), **options)
+
+    monkeypatch.setattr(httpx, "Client", isolated)
+    for iteration in range(2):
+        with TestClient(create_app(path), base_url=f"http://{HOST}") as api:
+            api.headers["origin"] = ORIGIN
+            api.headers["authorization"] = (
+                "Bearer " + api.post("/session").json()["token"]
+            )
+            payload = {"topic": " public topic "}
+            assert api.post("/state").json()["gateway"]
+            assert api.post("/youtube", json=payload).status_code == 403
+            for invalid in [{"consent": "true"}, {"consent": True, "history": []}]:
+                assert api.post("/youtube", json=payload | invalid).status_code == 422
+            if not iteration:
+                assert not requests
+            response = api.post("/youtube", json=payload | {"consent": True})
+            assert response.json() == {"videos": videos, "remaining": 2}
+            export = api.post("/export").text
+            assert all(
+                value not in export
+                for value in ("public topic", "bbbbbbbbbbb", "aaaaaaaaaaa")
+            )
+    assert requests == ["/install", "/search", "/search"]
+
+
 def test_transport_separates_api_and_training(tmp_path, monkeypatch):
     calls = []
 

@@ -6,9 +6,10 @@ import { JSDOM } from "jsdom";
 
 const read = (file) => readFileSync(`extension/dist/${file}`, "utf8");
 const tick = () => new Promise((r) => setTimeout(r, 15));
-function popup() {
+function popup(url) {
 	const { window } = new JSDOM(read("popup.html"), {
 		runScripts: "outside-only",
+		url,
 	});
 	window.Headers = Headers;
 	window.scrollTo = () => {};
@@ -128,6 +129,10 @@ test("YouTube search requires consent, preserves order and survives quota errors
 	w.eval(read("popup.js"));
 	await tick();
 	const form = w.document.querySelector(".youtube form");
+	assert.equal(
+		w.document.querySelector(".youtube > a").getAttribute("href"),
+		"popup.html?youtube",
+	);
 	const submit = () =>
 		form.dispatchEvent(new w.Event("submit", { cancelable: true }));
 	form.querySelector("input").value = " pottery ";
@@ -143,9 +148,30 @@ test("YouTube search requires consent, preserves order and survives quota errors
 		["<b>Zulu</b>", "Alpha"],
 	);
 	assert.equal(w.document.querySelector("li b"), null);
+	assert.match(form.textContent, /1 new search left/);
 	submit();
 	await tick();
 	assert.match(form.textContent, /Daily limit reached/);
 	assert.equal(w.document.querySelectorAll("li a").length, 2);
+	w.close();
+});
+test("standalone search stays local until a new explicit submission", async () => {
+	const w = popup("https://example.test/popup.html?youtube");
+	const calls = [];
+	w.fetch = async (url) => {
+		calls.push(url.split("/").pop());
+		return Response.json(
+			url.endsWith("/session") ? { token: "testing" } : { gateway: true },
+		);
+	};
+	w.eval(read("popup.js"));
+	await tick();
+	const d = w.document;
+	assert.deepEqual(calls, ["session", "state"]);
+	assert.equal(d.querySelector("nav").hidden, true);
+	assert.ok(d.querySelector(".youtube").open);
+	assert.equal(d.querySelector("input[type=checkbox]").checked, false);
+	assert.equal(d.querySelector("input[type=text]").value, "");
+	assert.equal(d.querySelector("article"), null);
 	w.close();
 });
