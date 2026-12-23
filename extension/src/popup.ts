@@ -1,5 +1,6 @@
 import { call } from "./api";
 import { atlas, type Topic } from "./atlas";
+import { ideas } from "./ideas";
 
 type Video = {
 	id: string;
@@ -46,6 +47,14 @@ type State = {
 	};
 	languages: Record<string, number>;
 	version: string;
+	built?: string;
+	training?: {
+		encoder: string;
+		cluster_threshold: number;
+		max_titles: number;
+		import_id: number | null;
+		catalogue_size: number;
+	};
 	remaining: number;
 	catalogue: number;
 	sample: number;
@@ -351,9 +360,58 @@ function youtube(target: HTMLElement = main) {
 	status.setAttribute("role", "status");
 	const results = element("ol");
 	results.ariaLabel = "YouTube results";
+	const suggestions = element("div", "", "suggestions");
+	let round = 0;
+	const suggest = button("Get ideas offline", async () => {
+		suggest.disabled = true;
+		try {
+			const local = ideas(state.interests ?? [], round++);
+			if (state.graph) {
+				const { terms } = await call<{ terms: string[] }>("concepts", {
+					topic: input.value.trim(),
+				});
+				const start = terms.length ? ((round - 1) * 3) % terms.length : 0;
+				for (const topic of [
+					...terms.slice(start),
+					...terms.slice(0, start),
+				].slice(0, 3))
+					local.push({
+						topic,
+						reason: input.value.trim() ? "Related word" : "Random topic",
+					});
+			}
+			suggestions.replaceChildren(
+				element(
+					"small",
+					local.length
+						? "Choose a draft, then review it. Only the topic you submit leaves this computer."
+						: "No ideas yet. Try a short noun or import a history.",
+				),
+			);
+			for (const idea of local) {
+				const draft = button(`${idea.reason} · ${idea.topic}`, () => {
+					input.value = idea.topic;
+					consent.checked = false;
+					input.focus();
+				});
+				draft.type = "button";
+				suggestions.append(draft);
+			}
+			suggest.textContent = "More offline ideas";
+		} catch {
+			suggestions.textContent =
+				"Offline suggestions unavailable. You can still type a topic.";
+		} finally {
+			suggest.disabled = false;
+		}
+	});
+	suggest.type = "button";
+	suggest.hidden = !state.graph && !ideas(state.interests ?? [], 0).length;
 	form.append(
 		intro,
 		input,
+		suggest,
+		suggestions,
 		element(
 			"p",
 			"Sift sends this topic and an installation token through Cloudflare to search via YouTube API Services. Google receives the topic. Cached results may be shared.",
@@ -543,6 +601,25 @@ function settings() {
 		),
 	);
 	const stats = state.stats;
+	if (state.training && state.built) {
+		const model = element("details");
+		model.append(
+			element("summary", "Model details"),
+			element(
+				"p",
+				`Built ${state.built.slice(0, 10)} UTC · ${state.training.import_id ? `Import ${state.training.import_id}` : "No import"} · ${state.training.catalogue_size} catalogue entries at build time`,
+			),
+			element(
+				"p",
+				`Encoder ${state.training.encoder.slice(0, 12)} · Similarity threshold ${state.training.cluster_threshold} · Up to ${state.training.max_titles.toLocaleString()} history titles`,
+			),
+			element(
+				"small",
+				"Your feedback updates the interest map between builds. Rebuild to refresh age-based weights.",
+			),
+		);
+		main.append(model);
+	}
 	if (stats.first)
 		main.append(
 			element(
@@ -723,7 +800,7 @@ function settings() {
 		element("h2", "Local data"),
 		element(
 			"p",
-			`Sift 0.4.0 · Community search available on request. YouTube Data API gateway ${state.gateway ? "configured" : "disconnected"}.`,
+			`Sift 0.5.0 · Community search available on request. YouTube Data API gateway ${state.gateway ? "configured" : "disconnected"}.`,
 		),
 		button("Rebuild", () =>
 			run(async () => {

@@ -1,6 +1,7 @@
 """Local latent semantic analysis and online spherical clustering."""
 
 import json
+import math
 import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -190,6 +191,16 @@ def rebuild(
                     )
                 )
     result["schema"] = 3
+    result["training"] = {
+        "encoder": encoder.REVISION if neural else VERSION,
+        "max_titles": 6000,
+        "max_prototypes": 128,
+        "cluster_threshold": 0.48 if neural else 0.32,
+        "half_life_days": [30, 365],
+        "import_id": db.execute("SELECT max(id) FROM imports").fetchone()[0],
+        "catalogue_size": db.execute("SELECT count(*) FROM candidates").fetchone()[0],
+        "replay": "Run local replay on demand in Settings",
+    }
     decorate(result["interests"], neural)
     result["stats"] = stats(db)
     db.execute("INSERT OR REPLACE INTO snapshot VALUES(1,?)", (json.dumps(result),))
@@ -197,23 +208,90 @@ def rebuild(
     return result
 
 
+def valid_profile(data: dict, *, full: bool) -> bool:
+    """Check decoded artifacts before using their arrays or rendering labels."""
+    if (
+        not isinstance(data, dict)
+        or data.get("schema") != 3
+        or not isinstance(data.get("stats"), dict)
+    ):
+        return False
+    if data.get("version") not in (VERSION, NEURAL):
+        return False
+    if not isinstance(data.get("created"), str) or any(
+        type(data["stats"].get(k)) is not int for k in ("events", "videos", "creators")
+    ):
+        return False
+    if "training" in data:
+        training = data["training"]
+        if (
+            not isinstance(training, dict)
+            or not isinstance(training.get("encoder"), str)
+            or type(training.get("max_titles")) is not int
+        ):
+            return False
+    topics = data.get("interests")
+    if not isinstance(topics, list) or len(topics) > 160:
+        return False
+    width = 384 if data["version"] == NEURAL else None
+
+    def vector(v: object) -> bool:
+        nonlocal width
+        if not isinstance(v, list) or not v or len(v) > 384:
+            return False
+        if width is None:
+            width = len(v)
+        return len(v) == width and all(
+            type(x) in (float, int) and -1.01 <= x <= 1.01 for x in v
+        )
+
+    for t in topics:
+        if (
+            not isinstance(t, dict)
+            or not isinstance(t.get("label"), str)
+            or not isinstance(t.get("state"), str)
+        ):
+            return False
+        strength = t.get("strength")
+        if (
+            not isinstance(strength, (float, int))
+            or isinstance(strength, bool)
+            or not 0 <= strength < math.inf
+        ):
+            return False
+        if type(t.get("support")) is not int or not isinstance(
+            t.get("months", {}), dict
+        ):
+            return False
+        if not full and "center" in t:
+            return False
+        links = t.get("links")
+        if not isinstance(links, list) or not all(
+            type(j) is int and 0 <= j < len(topics) for j in links
+        ):
+            return False
+        if full and (
+            not vector(t.get("center")) or type(t.get("confidence")) not in (float, int)
+        ):
+            return False
+    return not full or (
+        isinstance(data.get("vectors"), dict)
+        and all(vector(v) for v in data["vectors"].values())
+    )
+
+
 def load(db: sqlite3.Connection) -> dict:
     row = db.execute("SELECT payload FROM snapshot").fetchone()
     if row:
         try:
             data = json.loads(row[0])
-            if (
-                not isinstance(data, dict)
-                or data.get("schema") != 3
-                or not isinstance(data.get("interests"), list)
-                or not isinstance(data.get("vectors"), dict)
-            ):
+            if not valid_profile(data, full=True):
                 return rebuild(db)
             if data.get("version") == VERSION or (
                 data.get("version") == NEURAL and encoder.installed()
             ):
                 return data
-        except (ValueError, AttributeError):
+        except (ValueError, AttributeError, RecursionError):
             pass
     return rebuild(db)
 
@@ -288,14 +366,9 @@ def public_profile(db: sqlite3.Connection) -> dict:
     if row:
         try:
             result = json.loads(row[0])
-            if (
-                isinstance(result, dict)
-                and "stats" in result
-                and result.get("schema") == 3
-                and isinstance(result.get("interests"), list)
-            ):
+            if valid_profile(result, full=False):
                 return result
-        except ValueError:
+        except (ValueError, RecursionError):
             pass
     if db.execute("SELECT 1 FROM snapshot").fetchone():
         summarize(db)

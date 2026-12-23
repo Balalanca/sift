@@ -313,6 +313,13 @@ article > a:not(.video) {
 	display: inline-block;
 	margin-bottom: 8px;
 }
+.youtube .suggestions button {
+	background: #e2eee4;
+	text-align: left;
+}
+.youtube .suggestions button:hover {
+	background: #c5ebcb;
+}
 #notice button {
 	margin-left: 8px;
 }
@@ -448,4 +455,7 @@ input[type="search"] {
 	.sources {
 		grid-template-columns: 1fr;
 	}
+}
+.youtube form > button[type="button"] {
+	margin-top: 8px;
 }

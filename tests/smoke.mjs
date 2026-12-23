@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
@@ -44,6 +44,15 @@ try {
 			throw Error("Isolated test engine failed");
 		await new Promise((resolve) => setTimeout(resolve, 300));
 	}
+	const manifest = JSON.parse(
+		await readFile(join(ext, "manifest.json"), "utf8"),
+	);
+	const running = await (await fetch("http://127.0.0.1:49321/health")).json();
+	assert.equal(
+		running.version,
+		manifest.version,
+		"extension and engine versions must match",
+	);
 	context = await chromium.launchPersistentContext("", {
 		channel: process.env.SIFT_BROWSER || "chromium",
 		executablePath: process.env.SIFT_TEST_BROWSER_PATH,
@@ -134,10 +143,17 @@ try {
 		});
 	});
 	await search.getByRole("textbox").fill("Pottery");
-	await search.locator("button").click();
+	if (bundled) {
+		await search.getByText("Get ideas offline").click();
+		await search.getByText("Related word · agateware", { exact: true }).click();
+		assert.equal(await search.getByRole("textbox").inputValue(), "agateware");
+		assert.equal(queries, 0);
+		await search.getByRole("textbox").fill("Pottery");
+	}
+	await search.locator("button[type=submit]").click();
 	assert.equal(queries, 0);
 	await search.getByRole("checkbox").check();
-	await search.locator("button").click();
+	await search.locator("button[type=submit]").click();
 	await search.getByText("Throwing clay").waitFor();
 	assert.equal(queries, 1);
 	await page.screenshot({ path: "artifacts/youtube.png" });

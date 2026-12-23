@@ -128,3 +128,26 @@ def test_previous_snapshot_upgrade_and_corrupt_summary(tmp_path):
         db.execute("UPDATE summary SET payload='{'")
         assert public_profile(db) == current
         assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 3
+
+
+def test_recover_valid_json_with_invalid_model_shapes(tmp_path, monkeypatch):
+    from sift.model import load
+
+    monkeypatch.setattr(encoder, "installed", lambda: False)
+    with database(tmp_path / "profile") as db:
+        ingest(
+            db,
+            io.BytesIO(
+                b'[{"url":"https://youtu.be/abcdefghijk","title":"Clay lesson","time":1735689600000}]'
+            ),
+        )
+        data = rebuild(db)
+        assert data["training"]["import_id"] == 1
+        data["interests"][0]["center"] = [0.1] * 500
+        db.execute("UPDATE snapshot SET payload=?", (json.dumps(data),))
+        fixed = load(db)
+        assert len(fixed["interests"][0]["center"]) <= 128
+        fixed["interests"][0]["links"] = [1000]
+        db.execute("UPDATE summary SET payload=?", (json.dumps(fixed),))
+        assert not public_profile(db)["interests"][0]["links"]
+        assert db.execute("SELECT COUNT(*) FROM events").fetchone()[0] == 1

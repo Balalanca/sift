@@ -81,7 +81,7 @@ def create_app(path: Path) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.4.0"}
+        return {"status": "ok", "version": "0.5.0"}
 
     @app.post("/session")
     def session():
@@ -133,6 +133,8 @@ def create_app(path: Path) -> FastAPI:
                 total=data.get("total", 0),
                 languages=data.get("languages", {}),
                 version=data.get("version"),
+                built=data.get("created"),
+                training=data.get("training"),
                 interests=[
                     {k: v for k, v in t.items() if k != "center"}
                     for t in data.get("interests", [])

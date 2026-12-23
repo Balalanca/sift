@@ -21,7 +21,7 @@ DATA = "https://www.wikidata.org/w/api.php"
 HN = "https://hn.algolia.com/api/v1/search_by_date"
 OEMBED = "https://www.youtube.com/oembed"
 HEADERS = {
-    "User-Agent": "SiftDiscovery/0.4 (desktop; interactive public catalogue lookup)"
+    "User-Agent": "SiftDiscovery/0.5 (desktop; interactive public catalogue lookup)"
 }
 MAX_RUNS = 8
 

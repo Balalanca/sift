@@ -1,4 +1,9 @@
 # Development log
+## 0.5.0 candidate
+Added explicit offline search drafts from established, emerging and dormant labels, pairs of subjects, format variations and WordNet. Selecting a draft clears the checkbox and never submits it. Model snapshots record encoder revision, sampling and clustering configuration, import number and creation time. Validate snapshot and Atlas structures before reuse and rebuild malformed arrays from local observations. Settings shows metadata after the next model build.
+
+The engine and layout changes passed hosted checks on 2f72a96 and f67f7e0. Local 0.5 checks passed for 27 Python tests, 14 Node tests, Ruff, mypy, TypeScript, Biome and headless layout checks. The Windows preview workflow now builds a candidate on main when the manifest, packaging scripts or workflow change. Only the exact preview tag can publish a release. The smoke test compares the engine and manifest versions.
+
 ## Popup and Atlas after 0.4.0
 The development popup groups the exploration slider and separates public searches from local refresh. On the synthetic 400 × 600 layout the first recommendation starts at 296 px, previously 390 px. Text-only mode skips thumbnail requests. Settings saves exploration and filters together. Watchlist filtering runs locally and shows 20 items at a time. The Atlas has community anchors, collision settling, deduplicated edges, hover details, zoom controls and a reset. Local checks passed for 13 Node tests, TypeScript, Biome and an intercepted headless browser exercise at three widths. Synthetic screenshots in the README represent the development branch.
 

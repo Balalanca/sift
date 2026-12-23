@@ -261,3 +261,42 @@ test("Watchlist filters locally and limits initial rendering", async () => {
 	assert.deepEqual(calls, ["session", "state"]);
 	w.close();
 });
+test("drafts combine aggregate interests locally, exclude title fragments and reset consent", async () => {
+	const w = popup("https://example.test/popup.html?youtube");
+	const d = w.document;
+	const calls = [];
+	const interests = [
+		["woodwork", "Established", 4],
+		["birds", "Dormant", 3],
+		["clay", "Emerging", 4],
+		["sensitive", "Provisional", 0],
+		["ignored", "Temporary", 4],
+	].map(([label, state, support]) => ({ label, state, support }));
+	w.fetch = async (url) => {
+		calls.push(url.split("/").pop());
+		return Response.json(
+			url.endsWith("/session")
+				? { token: "test" }
+				: { gateway: true, interests },
+		);
+	};
+	w.eval(read("popup.js"));
+	await tick();
+	const press = (label) =>
+		[...d.querySelectorAll("button")]
+			.find((b) => b.textContent === label)
+			.click();
+	const checkbox = d.querySelector("input[type=checkbox]");
+	checkbox.checked = true;
+	press("Get ideas offline");
+	await tick();
+	const options = d.querySelector(".suggestions").textContent;
+	assert.match(options, /Revisit · birds/);
+	assert.match(options, /Growing interest · clay/);
+	assert.doesNotMatch(options, /sensitive|ignored/);
+	press("Connect interests · woodwork birds");
+	assert.equal(d.querySelector("input[type=text]").value, "woodwork birds");
+	assert.equal(checkbox.checked, false);
+	assert.deepEqual(calls, ["session", "state"]);
+	w.close();
+});
