@@ -13,7 +13,7 @@ These development examples use synthetic data. The current Atlas shows every sup
 
 * Import JSON watch history or a supported Takeout ZIP. Repeat imports merge events.
 * Explore an Atlas of related interests and their monthly activity. Save, rate, undo or block directly from the popup. The YouTube integration uses explicit feedback only.
-* **Refresh picks** scores public video links against your history locally. Only shortlisted public IDs go to YouTube for metadata checks. These IDs can suggest interests. **Local only** uses unseen catalogue entries without network discovery.
+* **Refresh picks** rotates local choices without consuming quota. Earlier suggestions can reappear in familiar slots with a label. **Find fresh picks** scores public video links against your history locally. Only shortlisted public IDs go to YouTube for metadata checks. These IDs can suggest interests.
 * Open Full view for a larger feed, local statistics and a zoomable Atlas. Rename a subject or restore its original label. The Windows installer supports automatic local startup on demand.
 * Exploration assigns up to 15 slots to subjects estimated to be unfamiliar. A partial selection stays short.
 * Browse the starter collection, import independent JSON catalogues or choose **Find more videos online** to search community submissions. It uses public links and verifies creator metadata with YouTube.
@@ -37,4 +37,4 @@ flowchart LR
 
 [Chronological evaluation](docs/EVALUATION.md) on 358 eligible MovieLens profiles found no clear gain in ranking quality from adding time decay. This independent movie benchmark does not measure video satisfaction. Use the [local comparison guide](docs/COMPARISON.md) to evaluate actual discoveries without sharing history.
 
-[Windows release notes](docs/RELEASE_NOTES.md) · [Unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.6.0-preview)
+[Windows release notes](docs/RELEASE_NOTES.md) · [Unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.6.1-preview)

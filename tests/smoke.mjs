@@ -263,7 +263,7 @@ try {
 	});
 	await page.getByText(/Added 15 of 15/).waitFor();
 	await page.getByRole("button", { name: "Discover", exact: true }).click();
-	await page.getByRole("button", { name: "Local only" }).click();
+	await page.getByRole("button", { name: "Refresh picks" }).click();
 	await page.getByText(/\d+ discover(?:y|ies)$/).waitFor();
 	assert.equal(await page.locator("article img").count(), 0);
 	const fresh = await cards.first().getAttribute("href");

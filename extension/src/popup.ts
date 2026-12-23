@@ -13,6 +13,7 @@ type Video = {
 	source?: string;
 	story?: string;
 	latest?: number;
+	returning_pick?: number;
 };
 type State = {
 	engine_version?: string;
@@ -285,7 +286,10 @@ function card(v: Video) {
 		),
 		menu,
 	);
-	item.append(a, element("p", why(v)));
+	item.append(
+		a,
+		element("p", (v.returning_pick ? "Shown earlier · " : "") + why(v)),
+	);
 	if (v.status)
 		item.append(
 			element(
@@ -1032,6 +1036,14 @@ function watchlist() {
 }
 let retryAt = 0;
 function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
+	local.textContent = "Refresh picks";
+	local.title =
+		"Show another selection from this device. Unseen videos come first.";
+	row.append(local);
+	const options = element("div", "", "row refill-options");
+	const status = element("small");
+	options.append(status);
+	main.append(row, options);
 	if (!state.remaining) {
 		const reset = new Date();
 		reset.setUTCHours(24, 0, 0, 0);
@@ -1039,28 +1051,19 @@ function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 			hour: "numeric",
 			minute: "2-digit",
 		});
-		local.textContent = "Refresh locally";
-		local.title =
-			"Rank unseen videos from this device without a network request";
-		row.append(local);
-		const status = element(
-			"small",
-			`Community refills resume at ${when} local time. YouTube search has a separate limit.`,
-		);
-		main.append(row, status);
-		// Keep a long-lived tab accurate without waking the engine on a timer.
+		status.textContent = `Local rotation available. Online refills resume at ${when}.`;
 		const update = () => {
 			if (!row.isConnected) return;
 			if (Date.now() >= reset.getTime()) {
-				status.textContent = "Community refills may be available again.";
-				status.append(button("Check availability", init));
+				status.textContent = "Online refills may be available.";
+				options.append(button("Check availability", init));
 			} else setTimeout(update, Math.min(60000, reset.getTime() - Date.now()));
 		};
 		update();
 		return;
 	}
 	const find = button(
-		"Refresh picks",
+		"Find fresh picks",
 		() =>
 			run(async () => {
 				notice.textContent = "Checking your catalogue…";
@@ -1105,20 +1108,13 @@ function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 			}),
 		"primary",
 	);
-	local.className = "";
-	local.textContent = "Local only";
-	local.title = "Rank unseen videos already on this device";
-	row.append(find);
-	const options = element("div", "", "row refill-options");
-	const status = element("small");
-	options.append(status, local);
+	find.className = "";
+	options.append(find);
 	main.append(
-		row,
 		element(
 			"small",
-			"YouTube may check selected video IDs, which can reveal interests.",
+			"Finding fresh picks may send public video IDs to YouTube.",
 		),
-		options,
 	);
 	function countdown() {
 		const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
@@ -1192,11 +1188,23 @@ function render() {
 		"Refresh",
 		() =>
 			run(async () => {
-				const r = await call<{ added: number }>("refresh");
-				exhausted = !r.added;
-				return r.added
-					? `${r.added} ${r.added === 1 ? "discovery" : "discoveries"}`
-					: "No unseen local picks fit this mix. Previous selection kept. Picks rest for 30 days. Try another mix or add a catalogue.";
+				const r = await call<{ added: number; returning?: number }>("refresh");
+				const returning = r.returning ?? 0;
+				exhausted = !r.added && !returning;
+				if (returning)
+					return r.added
+						? `${r.added} unseen · ${returning} shown earlier`
+						: `${returning} earlier ${returning === 1 ? "pick" : "picks"} · No unseen matches left locally.`;
+				if (r.added)
+					return `${r.added} ${r.added === 1 ? "discovery" : "discoveries"}`;
+				if (!state.stats.events)
+					return "No more unseen examples. Recent picks rest for 30 days.";
+				return (
+					"No other picks fit this mix. Previous selection kept. " +
+					(state.remaining
+						? "Try Find fresh picks."
+						: "Online refills resume at midnight UTC.")
+				);
 			}),
 		"primary",
 	);
@@ -1319,7 +1327,9 @@ function render() {
 			}))
 			.sort(
 				(a, b) =>
-					(b.v.latest ?? 1) - (a.v.latest ?? 1) || b.priority - a.priority,
+					(a.v.returning_pick ?? 0) - (b.v.returning_pick ?? 0) ||
+					(b.v.latest ?? 1) - (a.v.latest ?? 1) ||
+					b.priority - a.priority,
 			)
 			.map(({ v }) => card(v)),
 	);

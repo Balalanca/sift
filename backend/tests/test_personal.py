@@ -220,3 +220,53 @@ def test_embedding_length_buckets_preserve_input_order():
     references = encoder.embed(titles[:3])
     for i, vector in enumerate(together):
         assert vector @ references[i % 3] > 0.96
+
+
+def test_rotation_respects_impressions_filters_and_freshness(tmp_path, monkeypatch):
+    from sift import ranking
+
+    with database(tmp_path / "rotation") as db:
+        n = 65
+        basis = np.eye(n + 1, dtype=np.float32)
+        vectors = basis[1:].copy()
+        vectors[:, 0] = 1
+        vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+        topics = [dict(label="Chess", center=basis[0], state="Established")]
+        monkeypatch.setattr(
+            ranking,
+            "load",
+            lambda db: {
+                "version": "lite",
+                "vectors": {str(i): v for i, v in enumerate(vectors)},
+            },
+        )
+        monkeypatch.setattr(ranking, "adapted", lambda db, data: topics)
+        db.execute("""INSERT INTO preferences VALUES(1,'{"exploration":0}')""")
+        db.executemany(
+            "INSERT INTO candidates VALUES(?,?,?,'independent',NULL,'en')",
+            [(str(i), f"Chess game {i}", f"Studio {i}") for i in range(n)],
+        )
+        db.execute("INSERT INTO videos VALUES('60','Game','Studio 60')")
+        db.execute("INSERT INTO checks(video,status) VALUES('61','unavailable')")
+        for i, k in enumerate(["watched", "reject", "block"], 62):
+            db.execute(
+                "INSERT INTO actions(video,title,creator,kind) VALUES(?,'test',?,?)",
+                (str(i), f"Studio {i}", k),
+            )
+        last = set()
+        seen = set()
+        for step in range(16):
+            assert ranking.refresh(db, rotate=True) == 15
+            picks = ranking.available(db, True)
+            ids = {int(p["id"]) for p in picks}
+            assert len(ids) == 15 and not ids.intersection(last)
+            assert all(i < 60 for i in ids)
+            if step < 4:
+                assert not ids.intersection(seen)
+            assert sum(p["returning_pick"] for p in picks) == (15 if step >= 4 else 0)
+            last = ids
+            seen.update(ids)
+        assert len(seen) == 60
+        db.execute("""UPDATE preferences SET payload='{"exploration":100}'""")
+        assert ranking.refresh(db, rotate=True) == 0
+        assert {int(p["id"]) for p in ranking.available(db, True)} == last

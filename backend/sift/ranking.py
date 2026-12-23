@@ -107,16 +107,26 @@ def record(db: sqlite3.Connection, a: Action) -> bool:
     return bool(inserted.rowcount)
 
 
-def available(db: sqlite3.Connection, current: bool = False) -> list[dict]:
+def available(
+    db: sqlite3.Connection, current: bool = False, *, rotate: bool = False
+) -> list[dict]:
     query = """SELECT c.* """
     if current:
         # Keep only the most recent batch, even when it contains fewer than 15 picks.
-        query += """,i.reason,i.batch=(SELECT max(batch) FROM impressions) AS latest,(SELECT story FROM origin WHERE video=c.id) story
+        query += """,i.reason,EXISTS(SELECT 1 FROM impressions old WHERE old.video=c.id AND old.batch<i.batch) AS returning_pick,i.batch=(SELECT max(batch) FROM impressions) AS latest,(SELECT story FROM origin WHERE video=c.id) story
         FROM candidates c JOIN (
             SELECT video,reason,batch,rowid AS position FROM impressions
             WHERE batch=(SELECT max(batch) FROM impressions)
             ORDER BY batch DESC,rowid LIMIT 15
         ) i ON c.id=i.video WHERE 1"""
+    elif rotate:
+        # Never put the current selection straight back. Refill familiar slots
+        # only from untouched earlier suggestions, oldest batch first.
+        query += """,prev.last_batch FROM candidates c LEFT JOIN (
+            SELECT video,max(batch) last_batch FROM impressions GROUP BY video
+        ) prev ON prev.video=c.id WHERE c.source!='starter'
+        AND (prev.last_batch IS NULL OR prev.last_batch < (SELECT max(batch) FROM impressions))
+        AND c.id NOT IN (SELECT video FROM actions WHERE active=1 AND kind NOT IN ('remove','unblock'))"""
     else:
         query += "FROM candidates c WHERE id NOT IN (SELECT video FROM impressions WHERE created>datetime('now','-30 days'))"
     query += """ AND c.id NOT IN (SELECT id FROM videos)
@@ -153,7 +163,7 @@ def available(db: sqlite3.Connection, current: bool = False) -> list[dict]:
     return rows
 
 
-def refresh(db: sqlite3.Connection) -> int:
+def refresh(db: sqlite3.Connection, *, rotate: bool = False) -> int:
     import numpy as np
 
     data = load(db)
@@ -167,7 +177,8 @@ def refresh(db: sqlite3.Connection) -> int:
     }
     exp = settings(db).exploration
     signals = {"reject": -0.4, "worth": 0.12, "more": 0.35, "less": -0.35, "save": 0.05}
-    pool = available(db)
+    pool = available(db, rotate=rotate)
+
     if (topics or db.execute("SELECT 1 FROM preferences").fetchone()) and (
         any(c["source"] != "starter" for c in pool)
         or db.execute(

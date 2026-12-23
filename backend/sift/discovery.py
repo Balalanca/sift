@@ -309,7 +309,7 @@ def shortlist(
         ("jazz", "woodworking", "animation", "ocean", "architecture"),
     )
     turn = public.db.execute(
-        "SELECT coalesce(max(batch),0)+coalesce((SELECT attempts FROM usage WHERE day=date('now')),0) FROM impressions"
+        "SELECT CAST(julianday('now') AS INTEGER)+coalesce((SELECT attempts FROM usage WHERE day=date('now')),0)"
     ).fetchone()[0]
     for term in ("", *groups[turn % len(groups)]):
         params = dict(

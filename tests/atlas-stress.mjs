@@ -97,11 +97,11 @@ try {
 		assert.equal(await p.locator(".family").count(), n);
 	}
 	await p.getByRole("button", { name: "Discover", exact: true }).click();
-	await p.getByRole("button", { name: "Refresh picks" }).click();
+	await p.getByRole("button", { name: "Find fresh picks" }).click();
 	await p.getByText(/Wait before retrying/).waitFor();
 	assert.equal(refills, 1);
 	assert.equal(await p.locator("article").count(), 1);
-	assert.ok(await p.getByText("Local only").isEnabled());
+	assert.ok(await p.getByText("Refresh picks").isEnabled());
 	assert.deepEqual(errors, []);
 	console.log("Cooldown recovery passed");
 } finally {

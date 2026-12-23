@@ -215,7 +215,7 @@ test("preferences save together and text-only cards never create thumbnail reque
 			.click();
 	click("Refresh");
 	await tick();
-	assert.match(d.body.textContent, /30 days/);
+	assert.match(d.body.textContent, /Previous selection kept/);
 	assert.equal(d.querySelector("details").open, true);
 	click("Settings");
 	d.querySelector("input[type=text]").value = "spoilers";

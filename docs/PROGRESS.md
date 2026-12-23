@@ -1,4 +1,9 @@
 # Development log
+## 0.6.1 refresh and watch-page feedback
+Refresh picks is a local action. It prioritizes unseen videos, excludes the current batch, and rotates untouched earlier suggestions into familiar slots in oldest-batch order. Returned cards have a Shown earlier label. Find fresh picks is an explicit separate action subject to existing lookup limits. Exploration slots exclude returns. A finite pool can still produce a short batch or no alternatives.
+
+The watch-page control groups Sift feedback in a compact emerald strip. It keeps advanced actions and a keyboard-accessible native menu. It sends feedback only after explicit input. A synthetic browser test covered both themes at eight widths, rating, rejection and undo. A signed-out public page showed one control and creator metadata. Local synthetic tests covered 16 successive engine selections and 12 consecutive interface refreshes at zero online allowance. All 47 Python tests, 14 Node tests, the packaged Chromium workflow, map stress, offline preview and mocked Worker checks passed.
+
 ## 0.6 public preview
 The [unsigned release](https://github.com/Balalanca/sift/releases/tag/v0.6.0-preview) uses public commit 5c48079. [Source tests](https://github.com/Balalanca/sift/actions/runs/51395353268) and the [Windows build, install and removal checks](https://github.com/Balalanca/sift/actions/runs/51395353309) passed. GitHub reported matching digests for all five files listed in SHA256SUMS. The final local build matched all 1,561 installed files. Local and hosted builds are separate.
 

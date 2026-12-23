@@ -10,7 +10,7 @@ extension = Path("extension/dist")
 version = json.loads((extension / "manifest.json").read_text(encoding="utf-8"))[
     "version"
 ]
-if version != "0.6.0":
+if version != "0.6.1":
     raise ValueError("Check the version in the Windows build scripts")
 prefix = f"Sift-{version}"
 portable = root / f"{prefix}.zip"

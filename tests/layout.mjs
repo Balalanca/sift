@@ -93,6 +93,19 @@ try {
 			return route.fulfill({ json: { token: "fixture" } });
 		if (u.hostname === "127.0.0.1" && u.pathname === "/refresh") {
 			localRefills++;
+			if (localRefills > 1) {
+				const k = localRefills % 3;
+				state.feed = [
+					{
+						id: "rotate0000" + k,
+						title: "Chess openings " + k,
+						creator: "Example " + k,
+						returning_pick: 1,
+						reason: "Related to chess",
+					},
+				];
+				return route.fulfill({ json: { added: 0, returning: 1 } });
+			}
 			return route.fulfill({ json: { added: 0 } });
 		}
 		if (u.hostname === "127.0.0.1" && u.pathname === "/discover") {
@@ -220,11 +233,13 @@ try {
 		/pottery|maps/,
 	);
 	assert.equal(refills, 0);
-	const refresh = page.getByRole("button", { name: "Refresh picks" });
+	const local = page.getByRole("button", { name: "Refresh picks" });
+	const refresh = page.getByRole("button", { name: "Find fresh picks" });
 	await refresh.click();
 	await page.getByText(/1 new pick at the top/).waitFor({ timeout: 3000 });
 	assert.equal(refills, 1);
 	assert.ok(await refresh.isDisabled());
+	assert.ok(await local.isEnabled());
 	assert.match(
 		await page.locator("article").first().textContent(),
 		/This video has many views/,
@@ -238,7 +253,7 @@ try {
 	state.saved = [state.feed[0]];
 	await page.setViewportSize({ width: 320, height: 600 });
 	await page.reload();
-	await page.getByRole("button", { name: "Refresh locally" }).click();
+	await local.click();
 	await page.getByText(/Previous selection kept/).waitFor();
 	assert.equal(localRefills, 1);
 	assert.equal(await page.locator("article").count(), 2);
@@ -257,6 +272,17 @@ try {
 	await page
 		.getByText("Map rebuilt from local history.")
 		.waitFor({ timeout: 5000 });
+	await page.locator("nav").getByText("Discover").click();
+	for (let i = 2; i <= 13; i++) {
+		await local.click();
+		await page
+			.locator("article")
+			.filter({ hasText: "Chess openings " + (i % 3) })
+			.waitFor({ timeout: 3000 });
+		assert.match(await page.locator("article").textContent(), /Shown earlier/);
+		assert.equal(refills, 1);
+		assert.equal(localRefills, i);
+	}
 	await page.setViewportSize({ width: 1366, height: 850 });
 	await page.goto("http://127.0.0.1:49321/popup.html?studio#Atlas");
 	await page.getByLabel("Toggle map zoom").click();

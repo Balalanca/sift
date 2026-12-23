@@ -91,7 +91,7 @@ def create_app(path: Path) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.6.0"}
+        return {"status": "ok", "version": "0.6.1"}
 
     @app.post("/session")
     def session():
@@ -149,7 +149,7 @@ def create_app(path: Path) -> FastAPI:
                 interests=data.get("atlas", []),
                 settings=settings(db),
                 feed=available(db, True),
-                engine_version="0.6.0",
+                engine_version="0.6.1",
                 saved=[
                     dict(r)
                     for r in db.execute(
@@ -309,9 +309,25 @@ def create_app(path: Path) -> FastAPI:
 
     @app.post("/refresh")
     def batch():
-        with database(path) as db:
-            seed(db)
-            return {"added": refresh(db)}
+        if not lock.acquire(False):
+            raise HTTPException(409, "A refresh or import is already running.")
+        try:
+            with database(path) as db:
+                db.execute("BEGIN IMMEDIATE")
+                seed(db)
+                if db.execute(
+                    "SELECT 1 FROM candidates WHERE source!='starter' LIMIT 1"
+                ).fetchone():
+                    count = refresh(db, rotate=True)
+                    returning = (
+                        sum(c["returning_pick"] for c in available(db, True))
+                        if count
+                        else 0
+                    )
+                    return {"added": count - returning, "returning": returning}
+                return {"added": refresh(db)}
+        finally:
+            lock.release()
 
     @app.post("/rebuild")
     def train():

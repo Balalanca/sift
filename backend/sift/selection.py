@@ -78,6 +78,10 @@ def choose(
         adjacent = connects | (best < (0.48 if neural else 0.28))
         threshold = 0.35 if neural else 0.12
         novel = (raw < threshold) & ~familiar & (exposure == 0) & (np.abs(gains) < 0.05)
+        previous = np.array([v.get("last_batch") or 0 for v in pool])
+        # Prefer unseen IDs, then rotate least recently shown matches.
+        rotation_penalty = 10.0 * previous
+        novel &= previous == 0
         if excluded:
             novel &= np.array([v["id"] not in excluded for v in pool])
         match = (nearest >= 0) & (states != "Provisional") & (gains > -0.15)
@@ -134,6 +138,7 @@ def choose(
             # Interleave the two buckets. Never overfill one to mask a shortage.
             due = (len(chosen) + 1) * quotas["new"] / 15 - categories[groups["new"]]
             scores += 3 * (novel == (due >= 0.5))
+            scores -= rotation_penalty
             scores[~eligible] = -np.inf
             j = int(scores.argmax())
             chosen.append((pool[j]["id"], explain(j)))

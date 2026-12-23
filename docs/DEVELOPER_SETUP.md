@@ -28,6 +28,7 @@ npm.cmd test
 node tests/worker.mjs
 node_modules/.bin/playwright.cmd install chromium --no-shell
 node tests/layout.mjs
+node tests/feedback-layout.mjs
 node tests/atlas-stress.mjs
 node tests/preview.mjs
 node tests/check-preview.mjs
@@ -40,7 +41,7 @@ The WordNet step downloads the pinned archive and compiles the offline graph. Sk
 
 After changing the inline Sift mark in popup.html, run node scripts/icon.mjs to render its toolbar PNG locally with Playwright. Check in both files.
 
-For [PyInstaller](https://pyinstaller.org/en/stable/) packaging, start with a clean artifacts/v060/dist output path. Install packaging/windows/requirements.lock into the virtual environment. Run packaging/windows/compiler.ps1 to fetch and verify [NSIS](https://nsis.sourceforge.io/Download), then packaging/windows/build.ps1 to create both deliverables. Without the compiler only the portable archive builds. Set SIFT_BUNDLE to the absolute extracted Sift directory before running tests/smoke.mjs against the executable. Leave it unset for source tests. SIFT_BROWSER=msedge selects installed Edge. SIFT_TEST_LAUNCHER=1 runs the normal bundled launcher. The optional preview GitHub workflow builds both packages on a disposable Windows runner and tests setup, reinstall and removal before artifact upload. Manual runs and changes to the manifest, packaging scripts or preview workflow on main only upload artifacts. Pushing the exact v0.6.0-preview tag also publishes a GitHub prerelease after Windows verification and checksum validation.
+For [PyInstaller](https://pyinstaller.org/en/stable/) packaging, start with a clean artifacts/v061/dist output path. Install packaging/windows/requirements.lock into the virtual environment. Run packaging/windows/compiler.ps1 to fetch and verify [NSIS](https://nsis.sourceforge.io/Download), then packaging/windows/build.ps1 to create both deliverables. Without the compiler only the portable archive builds. Set SIFT_BUNDLE to the absolute extracted Sift directory before running tests/smoke.mjs against the executable. Leave it unset for source tests. SIFT_BROWSER=msedge selects installed Edge. SIFT_TEST_LAUNCHER=1 runs the normal bundled launcher. The optional preview GitHub workflow builds both packages on a disposable Windows runner and tests setup, reinstall and removal before artifact upload. Manual runs and changes to the manifest, packaging scripts or preview workflow on main only upload artifacts. Pushing the exact v0.6.1-preview tag also publishes a GitHub prerelease after Windows verification and checksum validation.
 
 Run packaging/windows/verify-files.ps1 after a full build to compile a separate test-only installer under artifacts with no registry or shortcut operations. The script compares payload hashes, runs the test uninstaller and checks preservation of an extra file. With the original verified 0.2.0 ZIP available, add -Upgrade to prepopulate the target. A fresh runner is still required for real Windows integration. The normal build also runs packaging/windows/release.py to compare extension bytes, prepare a browser ZIP and write checksums and instructions. Use the same build for every asset. Review notices, Git status and logs before any publication.
 
