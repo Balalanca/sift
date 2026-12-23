@@ -7,7 +7,7 @@ Sift is a local-first YouTube discovery experiment for Windows. It learns separa
 
 <img src="docs/discover-dev.png" alt="Discover showing two synthetic video recommendations" width="320"> <img src="docs/atlas-dev.png" alt="Interest Atlas with synthetic topics and zoom controls" width="320">
 
-These are synthetic examples from the development branch. The [0.4.0 prerelease](https://github.com/Balalanca/sift/releases/tag/v0.4.0-preview) predates Watchlist filtering, the text-only option, separate search tabs and the revised Atlas.
+These examples use synthetic data. The [0.5.0 prerelease](https://github.com/Balalanca/sift/releases/tag/v0.5.0-preview) includes Watchlist filtering, a text-only option, separate search tabs and the revised Atlas.
 
 ## What works locally
 
@@ -34,4 +34,4 @@ flowchart LR
 
 [Chronological evaluation](docs/EVALUATION.md) on 358 eligible MovieLens profiles found no clear gain in ranking quality from adding time decay. This independent movie benchmark does not measure video satisfaction. Use the [local comparison guide](docs/COMPARISON.md) to evaluate actual discoveries without sharing history.
 
-[Windows release notes](docs/RELEASE_NOTES.md) · [Unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.4.0-preview)
+[Windows release notes](docs/RELEASE_NOTES.md) · [Unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.5.0-preview)

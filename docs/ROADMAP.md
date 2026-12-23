@@ -3,9 +3,9 @@ Use the numbered acceptance criteria in [the specification](PROJECT_SPECIFICATIO
 
 **Current position.** 0.4 adds optional, separate YouTube search. Sift provides offline knowledge expansion, hierarchical interest families, private replay, outcome summaries and release tooling. [Public source and Windows checks](https://github.com/Balalanca/sift/actions) are available. Signed-out YouTube mounting, local Takeout ingestion, reimport and three packaged browser workflows passed. A separate live staging Worker answered repeated and cross-client searches. Long-term uptime and satisfaction remain unproven.
 
-**Remaining external acceptance work**
+The [0.5.0 Windows preview](https://github.com/Balalanca/sift/releases/tag/v0.5.0-preview) adds offline search drafts, separate search tabs, deeper community retrieval, model validation, Watchlist filtering, thumbnail preferences and a revised Atlas. The packaged flow passed on a disposable Windows runner.
 
-0.5 introduces offline search drafts, separate search tabs, deeper community retrieval, model validation, Watchlist filtering, thumbnail preferences and a revised Atlas. Recheck the packaged flow on a disposable runner before promoting the candidate.
+**Remaining external acceptance work**
 
 1. Reload the installed unpacked extension after upgrading, verify the displayed version and follow [the private trial](COMPARISON.md). Check actual relevance, unfamiliar creators and repetition. Keep all personal history out of Git.
 2. Verify an actual Windows sign-in cycle with startup enabled and disabled, an upgrade from 0.2 and multiple Windows versions. Review distribution rights again before broader release.
