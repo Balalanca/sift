@@ -7,6 +7,7 @@ import httpx
 from fastapi import HTTPException
 
 from .takeout import ID
+from .topics import english
 
 ORIGIN = "https://sift-discovery.avictor-militaru.workers.dev"
 
@@ -77,6 +78,8 @@ def search(db: sqlite3.Connection, client: httpx.Client, topic: str) -> dict:
                 and isinstance(result["creator"], str)
             ):
                 raise ValueError
+            if not english(result["title"]):
+                continue
             videos.append({k: result[k] for k in ("id", "title", "creator")})
         return dict(videos=videos, remaining=remaining)
     except httpx.HTTPStatusError as exc:

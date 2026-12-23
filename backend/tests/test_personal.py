@@ -122,7 +122,7 @@ def test_previous_snapshot_upgrade_and_corrupt_summary(tmp_path):
                 (json.dumps({"schema": 2, "stats": {}, "interests": []}),),
             )
         current = public_profile(db)
-        assert current["schema"] == 3 and current["stats"]["events"] == 3
+        assert current["schema"] == 4 and current["stats"]["events"] == 3
         assert current["interests"][0]["state"] == "Temporary"
         assert sum(current["interests"][0]["months"].values()) == 3
         db.execute("UPDATE summary SET payload='{'")

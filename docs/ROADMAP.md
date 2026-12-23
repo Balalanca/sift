@@ -5,7 +5,9 @@ Use the numbered acceptance criteria in [the specification](PROJECT_SPECIFICATIO
 
 The [0.5.0 Windows preview](https://github.com/Balalanca/sift/releases/tag/v0.5.0-preview) adds offline search drafts, separate search tabs, deeper community retrieval, model validation, Watchlist filtering, thumbnail preferences and a revised Atlas. The packaged flow passed on a disposable Windows runner.
 
-0.5.1 separates starter examples and adds local matching against a broader community index. Measure how often verified matches help different profiles, especially outside English and technical subjects.
+0.5.1 separates starter examples and adds local matching against a broader community index. Measure how often verified matches help different profiles, especially outside technical subjects.
+
+0.5.2 limits learning and discovery to English titles and groups repeated topics into an adaptive Atlas. Evaluate missing topics, ambiguous words, genre coverage and title language errors using synthetic cases and local review.
 
 **Remaining external acceptance work**
 

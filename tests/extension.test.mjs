@@ -213,7 +213,7 @@ test("preferences save together and text-only cards never create thumbnail reque
 	assert.match(d.body.textContent, /30 days/);
 	assert.equal(d.querySelector("details").open, true);
 	click("Settings");
-	d.querySelector("input[type=text]").value = "es";
+	d.querySelector("input[type=text]").value = "spoilers";
 	const range = d.querySelector("input[type=range]");
 	range.value = "45";
 	range.dispatchEvent(new w.Event("change"));
@@ -222,7 +222,12 @@ test("preferences save together and text-only cards never create thumbnail reque
 	click("Save preferences");
 	await tick();
 	assert.deepEqual(changes, [
-		{ ...state.settings, exploration: 45, languages: "es" },
+		{
+			...state.settings,
+			exploration: 45,
+			languages: "en",
+			suppress: "spoilers",
+		},
 	]);
 	w.close();
 });

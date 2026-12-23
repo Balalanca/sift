@@ -4,6 +4,7 @@ import sqlite3
 
 from . import encoder
 from .model import cluster
+from .topics import english
 
 
 def replay(db: sqlite3.Connection) -> dict:
@@ -33,11 +34,13 @@ def replay(db: sqlite3.Connection) -> dict:
     }
     candidates = list(
         db.execute(
-            """SELECT id,title FROM candidates WHERE id NOT IN
+            """SELECT id,title,language FROM candidates WHERE id NOT IN
    (SELECT video FROM events WHERE stamp<?) ORDER BY id LIMIT 2000""",
             (cut,),
         )
     )
+    prior = [r for r in prior if english(r[1])]
+    candidates = [r for r in candidates if english(r[1], r[2] or "")]
     if not future or not prior:
         return {
             "message": "The time split needs earlier titles and new videos watched later."
@@ -57,7 +60,7 @@ def replay(db: sqlite3.Connection) -> dict:
     if not encoder.installed():
         return {
             **result,
-            "message": "The multilingual model is required for ranking replay.",
+            "message": "The local model is required for ranking replay.",
         }
     # A fixed pretrained encoder cannot learn from the later interactions. No active feedback is used.
     with threadpool_limits(limits=1):

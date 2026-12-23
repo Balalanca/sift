@@ -19,6 +19,7 @@ from .evaluation import replay
 from .model import NEURAL, public_profile, rebuild, summarize
 from .ranking import Action, Settings, Video, available, record, refresh, seed, settings
 from .takeout import LIMIT, ingest
+from .topics import english
 
 ORIGIN = "chrome-extension://aclfadmiahemgelnmdbjdpbipdnceiap"
 HOST = "127.0.0.1:49321"
@@ -81,7 +82,7 @@ def create_app(path: Path) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.5.1"}
+        return {"status": "ok", "version": "0.5.2"}
 
     @app.post("/session")
     def session():
@@ -135,10 +136,7 @@ def create_app(path: Path) -> FastAPI:
                 version=data.get("version"),
                 built=data.get("created"),
                 training=data.get("training"),
-                interests=[
-                    {k: v for k, v in t.items() if k != "center"}
-                    for t in data.get("interests", [])
-                ],
+                interests=data.get("atlas", []),
                 settings=settings(db),
                 feed=available(db, True),
                 saved=[
@@ -333,6 +331,7 @@ def create_app(path: Path) -> FastAPI:
     @app.post("/delete")
     def delete():
         with lock, database(path) as db:
+            english.cache_clear()
             for table in (*TABLES, "summary", "embeddings", "usage", "public_cache"):
                 db.execute(f"DELETE FROM {table}")
         return {}

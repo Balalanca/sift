@@ -10,7 +10,7 @@ export function ideas(interests: Topic[], round: number): Idea[] {
 				t.support >= 2 && t.state !== "Provisional" && t.state !== "Temporary",
 		)
 		.map((t) => ({ ...t, term: t.label.split(" · ")[0].trim() }))
-		.filter((t) => /^[\p{L}\p{M}][\p{L}\p{M}'-]{1,28}$/u.test(t.term));
+		.filter((t) => /^[\p{L}\p{M}][\p{L}\p{M} '&-]{1,40}$/u.test(t.term));
 	const output: Idea[] = [];
 	const seen = new Set<string>();
 	const add = (topic: string, reason: string) => {

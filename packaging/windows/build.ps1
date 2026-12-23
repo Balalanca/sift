@@ -8,10 +8,10 @@ if ($LASTEXITCODE) {throw 'Extension build failed'}
 .venv/Scripts/python scripts/fetch_encoder.py
 if ($LASTEXITCODE) {throw 'Encoder verification failed'}
 if (-not $ReuseEngine) {
- .venv/Scripts/python -m PyInstaller --name Sift --windowed --onedir --paths backend --specpath artifacts --workpath artifacts/v05/build --distpath artifacts/v05/dist --add-data "../backend/sift/starter.csv:sift" --collect-submodules ijson.backends --collect-binaries onnxruntime --exclude-module huggingface_hub --exclude-module pytest --exclude-module mypy --log-level WARN packaging/windows/launch.py
+ .venv/Scripts/python -m PyInstaller --name Sift --windowed --onedir --paths backend --specpath artifacts --workpath artifacts/v052/build --distpath artifacts/v052/dist --add-data "../backend/sift/starter.csv:sift" --collect-submodules ijson.backends --collect-binaries onnxruntime --exclude-module huggingface_hub --exclude-module pytest --exclude-module mypy --log-level WARN packaging/windows/launch.py
  if ($LASTEXITCODE) {throw 'Windows build failed'}
 }
-$destination = "artifacts/v05/dist/Sift"
+$destination = "artifacts/v052/dist/Sift"
 if (-not (Test-Path "$destination/Sift.exe")) {throw 'Missing engine'}
 New-Item -ItemType Directory -Force "$destination/extension","$destination/encoder/onnx" | Out-Null
 .venv/Scripts/python scripts/build_wordnet.py
@@ -25,9 +25,9 @@ Copy-Item docs/INSTALLATION.md "$destination/START-HERE.txt" -Force
 if ($LASTEXITCODE) {throw 'Notice collection failed'}
 .venv/Scripts/python packaging/windows/manifest.py
 if ($LASTEXITCODE) {throw 'Uninstall manifest failed'}
-.venv/Scripts/python -m zipfile -c artifacts/Sift-0.5.1.zip $destination
+.venv/Scripts/python -m zipfile -c artifacts/Sift-0.5.2.zip $destination
 if ($LASTEXITCODE) {throw 'Archive creation failed'}
-.venv/Scripts/python -m zipfile -t artifacts/Sift-0.5.1.zip
+.venv/Scripts/python -m zipfile -t artifacts/Sift-0.5.2.zip
 if ($LASTEXITCODE) {throw 'Archive verification failed'}
 $compiler="artifacts/tools/nsis-3.13/Bin/makensis.exe"
 if (Test-Path $compiler) {

@@ -27,26 +27,28 @@ try {
 			},
 		],
 		interests: [
-			"Design",
-			"Cities",
-			"Gardens",
-			"Ceramics",
-			"Clay",
-			"Glazes",
-			"Guitar",
-			"Jazz",
-			"Reefs",
-			"Tides",
-			"Plankton",
-			"History",
-		].map((label, i) => ({
+			["Chess", 40, ["Openings", "Endgames", "Blitz"]],
+			["Jazz", 26, ["Blue Trio", "Night Quartet"]],
+			["Pottery", 12, ["Glazing", "Throwing"]],
+			["Astronomy", 4, []],
+		].map(([label, strength, children], i) => ({
 			label,
-			strength: 1 + (i % 5),
-			support: i + 1,
-			state: i % 4 ? "Established" : "Dormant",
-			community: Math.floor(i / 3),
-			links: i % 3 === 0 ? [i + 1, i + 2] : [],
-			months: { "2026-03": 2, "2026-04": 4 },
+			strength,
+			support: strength,
+			videos: strength,
+			days: 5,
+			featured: i < 3,
+			state: "Established",
+			links: [],
+			months: { "2026-03": 2, "2026-04": 5 },
+			children: children.map((label, j) => ({
+				label,
+				strength: 5 - j,
+				support: 5 - j,
+				state: "Established",
+				links: [],
+				months: { "2026-03": 2, "2026-04": 1 },
+			})),
 		})),
 		languages: { en: 50 },
 		saved: [],
@@ -84,13 +86,13 @@ try {
 			if (name === "Atlas") {
 				const map = page.locator(".map");
 				const circles = await map
-					.locator("circle")
+					.locator(".family > circle")
 					.evaluateAll((items) =>
 						items.map((c) =>
 							["cx", "cy", "r"].map((key) => Number(c.getAttribute(key))),
 						),
 					);
-				assert.equal(circles.length, state.interests.length);
+				assert.equal(circles.length, 3);
 				const stops = await map
 					.locator("radialGradient stop")
 					.evaluateAll((items) =>
@@ -101,10 +103,17 @@ try {
 						stops.every((v) => v >= 0 && v < 1) &&
 						stops.some((v) => v > 0.8),
 				);
-				const first = map.locator("circle").first();
-				await first.click();
+				const first = map.locator(".family > circle").first();
+				await first.focus();
+				await first.press("Enter");
 				assert.equal(await first.getAttribute("aria-pressed"), "true");
-				assert.ok(await map.locator("line.lit").count());
+				assert.equal(await map.locator(".satellite").count(), 3);
+				await map.locator(".satellite circle").first().click();
+				assert.equal(
+					await page.getByLabel("Focus an interest").inputValue(),
+					"0.0",
+				);
+				assert.equal(await map.locator("line").count(), 0);
 				if (width === 400)
 					await page.screenshot({ path: "artifacts/layout-Focus.png" });
 				await page.getByLabel("Reset interest map").click();
@@ -116,11 +125,7 @@ try {
 							Math.hypot(x - a, y - b) >= r + size,
 							"overlapping interests",
 						);
-				const initial = await map.getAttribute("viewBox");
-				await page.getByLabel("Zoom in", { exact: true }).click();
-				assert.notEqual(await map.getAttribute("viewBox"), initial);
-				await page.getByLabel("Reset interest map").click();
-				assert.equal(await map.getAttribute("viewBox"), initial);
+				assert.equal(await map.locator(".family").count(), 3);
 			}
 			if (width === 400)
 				await page.screenshot({ path: `artifacts/layout-${name}.png` });
@@ -132,30 +137,12 @@ try {
 			);
 		}
 	}
-	state.interests = Array.from({ length: 128 }, (_, i) => ({
-		...state.interests[i % 12],
-		label: `Topic ${i}`,
-		strength: 128 - i,
-		links: [(i + 1) % 128],
-		state: "Established",
-	}));
-	await page.reload();
-	await page.locator("nav").getByText("Atlas").click();
-	const cells = page.locator(".map circle");
-	await cells.first().waitFor({ timeout: 5000 });
-	assert.equal(await cells.count(), 12);
-	await page.getByRole("button", { name: "Next", exact: true }).click();
-	assert.equal(await cells.first().getAttribute("aria-label"), "Topic 12");
-	await page.getByLabel("Focus an interest").selectOption("jump-127");
-	assert.equal(await cells.count(), 8);
+	await page.getByLabel("Focus an interest").selectOption("3");
 	assert.equal(
-		await page
-			.locator('.map circle[aria-pressed="true"]')
-			.getAttribute("aria-label"),
-		"Topic 127",
+		await page.locator(".family > circle").first().getAttribute("aria-label"),
+		"Astronomy",
 	);
-	await page.getByRole("button", { name: "Previous", exact: true }).click();
-	assert.equal(await cells.count(), 12);
+	await page.getByLabel("Reset interest map").click();
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.screenshot({ path: "artifacts/layout-Wide.png" });
 	state.feed = [
@@ -172,7 +159,7 @@ try {
 			reason: "Connects clay and jazz • New creator",
 		},
 	];
-	state.interests[0].label = "pottery · clay";
+	state.interests[0].label = "Pottery";
 	state.interests[0].support = 10;
 	await page.reload();
 	await page.locator("article").first().waitFor();

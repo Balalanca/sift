@@ -66,14 +66,26 @@ def test_workflow(client):
 
 def test_filters(client):
     post = client.post
+    assert post("/refresh").is_success
     items = [
-        dict(id=f"example000{i}", title="A", creator="A", seconds=240) for i in range(2)
+        dict(
+            id=f"example000{i}",
+            title=f"How to play chess {i}",
+            creator="A",
+            seconds=240,
+        )
+        for i in range(2)
     ]
-    items.append(dict(id="example0002", title="B", creator="B", seconds=30))
+    items.append(
+        dict(id="example0002", title="How to play chess", creator="B", seconds=30)
+    )
     assert post("/catalogue", json=items).status_code == 200
-    post("/settings", json={"languages": "de"})
-    assert post("/refresh").json() == {"added": 1}
-    assert post("/state").json()["feed"][0]["creator"] == "A"
+    assert post("/settings", json={"languages": "de"}).status_code == 422
+    assert post("/settings", json={"shorts": False}).is_success
+    assert post("/refresh").json()["added"] > 0
+    feed = post("/state").json()["feed"]
+    assert sum(v["creator"] == "A" for v in feed) == 1
+    assert all(v["creator"] != "B" for v in feed)
     assert post("/settings", json={"exploration": 300}).status_code == 422
 
 

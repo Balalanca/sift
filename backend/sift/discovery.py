@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from .concepts import expand
 from .takeout import ID, video_id
+from .topics import english
 
 WIKI = "https://en.wikipedia.org/w/api.php"
 DATA = "https://www.wikidata.org/w/api.php"
@@ -195,7 +196,7 @@ def stories(
     for page in range(3):
         data = public.read(HN, **params, page=page)
         for entry in parse_stories(data.get("hits")):
-            if entry[0] not in seen:
+            if entry[0] not in seen and english(entry[1]):
                 result.setdefault(entry[0], entry)
         pages = data.get("nbPages")
         if len(result) >= 18 or type(pages) is not int or page + 1 >= pages:
@@ -285,7 +286,7 @@ def shortlist(
         if not term:
             params["restrictSearchableAttributes"] = "url"
         for item in parse_stories(public.read(POPULAR, **params).get("hits")):
-            if item[0] not in seen:
+            if item[0] not in seen and english(item[1]):
                 index.setdefault(item[0], item)
     entries = list(index.values())
     if not entries:
@@ -298,6 +299,7 @@ def shortlist(
             "SELECT title FROM videos WHERE title!='' ORDER BY rowid DESC LIMIT 3000"
         )
     ]
+    history = [t for t in history if english(t)]
     labels = [t["label"] for t in topics]
     tf = TfidfVectorizer(
         stop_words="english", ngram_range=(1, 2), max_features=48000, sublinear_tf=True

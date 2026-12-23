@@ -1,8 +1,8 @@
-# Sift 0.5.1 • Windows x64 development preview
+# Sift 0.5.2 • Windows x64 development preview
 
 This unsigned test build includes the local engine, the multilingual model and a Manifest V3 extension. Use only a trusted build. There is no public store release.
 
-1. Run Sift-0.5.1-Setup.exe for your Windows user. Review the Start at sign-in checkbox. The installer targets the Sift directory under %LOCALAPPDATA%\Programs. Alternatively, extract the entire Sift-0.5.1.zip to a permanent local folder outside cloud sync and double-click Sift.exe.
+1. Run Sift-0.5.2-Setup.exe for your Windows user. Review the Start at sign-in checkbox. The installer targets the Sift directory under %LOCALAPPDATA%\Programs. Alternatively, extract the entire Sift-0.5.2.zip to a permanent local folder outside cloud sync and double-click Sift.exe.
 2. Keep the Sift window open or minimized. Choose Show extension folder. If the engine cannot start, close other Sift windows and try Start again.
 3. In Chrome open chrome://extensions or in Edge open edge://extensions. Turn on Developer mode, select Load unpacked and select the extension folder containing manifest.json. Pin Sift from the Extensions menu. This is a developer testing method.
 4. Open Sift. Try the starter collection or visit https://takeout.google.com/, deselect all, select YouTube and YouTube Music, include only history and choose JSON in the format settings. Export and download. Choose watch-history.json or a matching Takeout ZIP under 512 MiB. For larger imports, use Open import in a separate tab and leave that tab open. For unrecognized archive names, extract and choose the history JSON directly. Reimport to add new events.

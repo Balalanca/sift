@@ -12,7 +12,7 @@ function Get-SiftStartup {
 }
 if ((Test-Path $env:SIFT_BUNDLE) -or (Get-SiftStartup)) {throw 'Expected a clean profile.'}
 function Install-SiftPreview {
-    $setup = Start-Process -FilePath 'artifacts/Sift-0.5.1-Setup.exe' -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
+    $setup = Start-Process -FilePath 'artifacts/Sift-0.5.2-Setup.exe' -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
     if ($setup.ExitCode -ne 0) {throw 'Setup failed'}
     if (-not (Test-Path "$env:SIFT_BUNDLE/Sift.exe")) {throw 'Missing launcher'}
     $expected = '"' + (Join-Path $env:SIFT_BUNDLE 'Sift.exe') + '"'

@@ -9,6 +9,7 @@ from typing import Any
 
 from . import encoder
 from .communities import decorate, label_terms
+from .topics import build_atlas, english
 
 VERSION = "lsa-2"
 NEURAL = "MiniLM-int8-" + encoder.REVISION[:8]
@@ -72,16 +73,17 @@ def rebuild(
 
     now = datetime.now(UTC)
     rows = db.execute(
-        """SELECT video id,title,stamp FROM events JOIN videos ON video=videos.id WHERE title!='' ORDER BY stamp DESC"""
+        """SELECT video id,title,stamp,creator FROM events JOIN videos ON video=videos.id WHERE title!='' ORDER BY stamp DESC"""
     )
     mass: dict[str, list[float]] = {}
     titles = {}
     periods: dict[str, dict[str, int]] = {}
-    for vid, title, stamp in rows:
-        if any(len(part) > 35 and "_" in part for part in title.split()):
-            continue
-        if not any(c.isalnum() for c in title):
-            continue
+    observations = []
+    progress("Selecting English titles")
+    with threadpool_limits(limits=1):
+        screened = [r for r in rows if english(r[1])]
+    for vid, title, stamp, creator in screened:
+        observations.append((vid, title, creator or "", stamp))
         titles[vid] = title
         months = periods.setdefault(vid, {})
         months[stamp[:7]] = months.get(stamp[:7], 0) + 1
@@ -109,31 +111,25 @@ def rebuild(
         except (ImportError, RuntimeError, ValueError, OSError):
             neural = False
     if not neural:
-        for vid, title in db.execute("SELECT id,title FROM candidates ORDER BY id"):
-            if any(c.isalnum() for c in title):
+        for vid, title, language in db.execute(
+            "SELECT id,title,language FROM candidates ORDER BY id"
+        ):
+            if english(title, language or ""):
                 titles.setdefault(vid, title)
     result: dict = dict(
         version=NEURAL if neural else VERSION,
         created=now.isoformat(),
         interests=[],
         vectors={},
+        atlas=build_atlas(observations, now),
         sample=n,
         total=total,
     )
     if n:
         with threadpool_limits(limits=1):
             from collections import Counter
-            from itertools import islice
 
-            import langid
-
-            result["languages"] = dict(
-                Counter(
-                    langid.classify(t)[0]
-                    for t in islice(titles.values(), min(n, 100))
-                    if len(t) >= 12
-                )
-            )
+            result["languages"] = {"en": n}
             progress("Clustering interests")
             if neural:
                 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -192,7 +188,7 @@ def rebuild(
                         center=center.tolist(),
                     )
                 )
-    result["schema"] = 3
+    result["schema"] = 4
     result["training"] = {
         "encoder": encoder.REVISION if neural else VERSION,
         "max_titles": 6000,
@@ -214,7 +210,8 @@ def valid_profile(data: dict, *, full: bool) -> bool:
     """Check decoded artifacts before using their arrays or rendering labels."""
     if (
         not isinstance(data, dict)
-        or data.get("schema") != 3
+        or data.get("schema") != 4
+        or not isinstance(data.get("atlas"), list)
         or not isinstance(data.get("stats"), dict)
     ):
         return False
@@ -311,6 +308,7 @@ def adapted(db: sqlite3.Connection, data: dict) -> list[dict]:
       (SELECT video FROM actions WHERE active=1 AND kind='reject')
       ORDER BY id DESC LIMIT 200""")
     )
+    rows = [row for row in rows if english(row["title"])]
     if not rows:
         return topics
     vectors = encoder.cached(db, [r["title"] for r in rows])

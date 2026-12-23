@@ -11,6 +11,7 @@ from .encoder import cached
 from .model import NEURAL, adapted, load
 from .selection import choose
 from .takeout import ID
+from .topics import english
 
 
 class Video(BaseModel):
@@ -43,13 +44,17 @@ class Settings(BaseModel):
     exploration: int = Field(default=70, ge=0, le=100)
     shorts: bool = False
     thumbnails: bool = True
-    languages: str = Field(default="", max_length=200)
+    languages: Literal["en"] = "en"
     suppress: str = Field(default="", max_length=500)
 
 
 def settings(db: sqlite3.Connection) -> Settings:
     row = db.execute("SELECT payload FROM preferences").fetchone()
-    return Settings.model_validate_json(row[0]) if row else Settings()
+    if not row:
+        return Settings()
+    import json
+
+    return Settings.model_validate({**json.loads(row[0]), "languages": "en"})
 
 
 def seed(db: sqlite3.Connection) -> None:
@@ -122,14 +127,13 @@ def available(db: sqlite3.Connection, current: bool = False) -> list[dict]:
     else:
         query += " AND c.id NOT IN (SELECT video FROM origin WHERE created<datetime('now','-28 days'))"
     s = settings(db)
-    languages = s.languages.lower().replace(",", " ").split()
     suppressed = [t.strip().casefold() for t in s.suppress.split(",") if t.strip()]
     return [
         dict(c)
         for c in db.execute(query)
         if c["creator"].strip().casefold() not in blocked
         if (s.shorts or not c["seconds"] or c["seconds"] > 180)
-        and (not languages or not c["language"] or c["language"].lower() in languages)
+        and english(c["title"], c["language"] or "")
         and not any(t in c["title"].casefold() for t in suppressed)
     ]
 
@@ -158,7 +162,7 @@ def refresh(db: sqlite3.Connection) -> int:
         for title, k in db.execute(
             "SELECT title,kind FROM actions WHERE active=1 ORDER BY id DESC LIMIT 1000"
         )
-        if k in signals
+        if k in signals and english(title)
     ]
     bias: dict[str, float] = {}
     if feedback:
@@ -190,19 +194,8 @@ def refresh(db: sqlite3.Connection) -> int:
             "SELECT creator FROM impressions JOIN candidates ON video=candidates.id WHERE created>datetime('now','-90 days')"
         )
     )
-    languages = data.get("languages", {})
-    total = sum(languages.values())
-    preferred = (
-        {
-            key
-            for key, count in languages.items()
-            if total >= 12 and count / total >= 0.15
-        }
-        if not settings(db).languages.strip()
-        else set()
-    )
     chosen = choose(
-        pool, vectors, topics, familiar, bias, exp, neural, exposures, preferred
+        pool, vectors, topics, familiar, bias, exp, neural, exposures, {"en"}
     )
     batch = db.execute("SELECT coalesce(max(batch),0)+1 FROM impressions").fetchone()[0]
     db.executemany(

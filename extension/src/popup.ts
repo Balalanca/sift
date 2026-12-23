@@ -662,10 +662,7 @@ function settings() {
 		),
 		element(
 			"small",
-			"Model " +
-				(state.version || "not built") +
-				" · Detected languages " +
-				(Object.keys(state.languages).join(", ") || "unknown"),
+			`Model ${state.version || "not built"} · English titles only`,
 		),
 	);
 	const stats = state.stats;
@@ -792,7 +789,7 @@ function settings() {
 		catalogue,
 		element(
 			"p",
-			`${state.sample} of ${state.total} distinct usable history titles modelled · ${state.catalogue} catalogue entries`,
+			`${state.sample} of ${state.total} distinct English history titles modelled · ${state.catalogue} catalogue entries`,
 		),
 	);
 	main.append(element("h2", "Discovery preferences"));
@@ -825,7 +822,12 @@ function settings() {
 		main.append(label);
 		return input;
 	}
-	const languages = field("Language codes (e.g. en, es)", s.languages);
+	main.append(
+		element(
+			"small",
+			"Only English titles are used for learning and recommendations. Your full import stays on this device.",
+		),
+	);
 	const suppress = field("Hide title phrases, separated by commas", s.suppress);
 	main.append(
 		button(
@@ -837,7 +839,7 @@ function settings() {
 						shorts: shorts.checked,
 						thumbnails: thumbnails.checked,
 						exploration: Number(intensity.value),
-						languages: languages.value,
+						languages: "en",
 						suppress: suppress.value,
 					});
 					return "Preferences saved";
@@ -1098,7 +1100,7 @@ function render() {
 		return;
 	}
 	const row = element("div", "", "row");
-	const personal = state.stats.events > 0 && state.interests.length > 0;
+	const personal = state.stats.events > 0 && state.sample > 0;
 	const starter = personal && state.feed.every((v) => v.source === "starter");
 	row.append(element("h1", personal ? "For you" : "Your selection"), refresh);
 	if (personal) {

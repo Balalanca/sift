@@ -1,4 +1,9 @@
 # Development log
+## 0.5.2 English discovery and nested Atlas
+Display labels now come from a vocabulary of subjects and genres. Retrieval clusters still guide ranking. Each parent needs three distinct videos across two dates. The overview includes subjects at or above mean recency-weighted strength with a 45-day half-life. The picker includes quieter subjects. Subtopics, credited artists and recurring channels require two distinct videos across two dates in the last 30 days. Unrecognized genres can leave artists absent. English language tags and title estimates cannot establish spoken language. Raw imports remain available.
+
+Local checks passed for Python, TypeScript, Node, synthetic nested navigation and responsive layout, plus Chromium smoke with the packaged engine and an isolated profile. Packaging verified the Windows archives and unsigned setup. Relevance still requires personal evaluation.
+
 ## 0.5.1 personalised discovery and Atlas
 The starter set was too small to support personalised retrieval. Discover now separates those examples from fresh matches. Find matches requests fixed public index pages, scores titles against recurring interests and watch titles locally, and discloses that the selected public IDs go to YouTube for creator checks. This is separate from the quota-limited search gateway. Community coverage and relevance still need individual evaluation.
 

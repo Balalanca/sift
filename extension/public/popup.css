@@ -233,8 +233,8 @@ input::file-selector-button {
 	aspect-ratio: 370 / 316;
 	display: block;
 	border-radius: 18px;
-	touch-action: none;
-	cursor: grab;
+	touch-action: pan-y;
+
 	background:
 		radial-gradient(
 			ellipse 75% 92% at 51% 47%,
@@ -267,96 +267,23 @@ input::file-selector-button {
 		radial-gradient(ellipse at 45% 45%, #353058, #19172f 62%, #0e0e25);
 	box-shadow: inset 0 0 20px #08071888;
 }
-.map .cell,
-.map line {
-	transition: opacity 180ms ease;
-}
-.map .tube,
 .map use,
-.map .cell ellipse,
 .map text {
 	pointer-events: none;
 }
-.map line {
-	stroke-linecap: round;
-	vector-effect: non-scaling-stroke;
-}
-.map .outer {
-	stroke: var(--strand);
-	stroke-width: 5.5;
-	stroke-opacity: 0.55;
-}
-.map .inner {
-	stroke: #271832;
-	stroke-width: 3.6;
-	stroke-opacity: 0.55;
-}
-.map .signal {
-	stroke: var(--strand);
-	stroke-width: 2;
-	stroke-dasharray: 3 23;
-	stroke-opacity: 0.96;
-}
-.map .lit {
-	stroke-opacity: 0.9;
-}
-.map .dormant {
-	opacity: 0.74;
-}
-.map .muted {
-	opacity: 0.37;
-}
-.map .cell:focus-within,
-.map .cell:hover,
-.map .cell:has([aria-pressed="true"]) {
-	opacity: 1;
-}
 .map circle {
 	cursor: pointer;
-	stroke: #ffdee9;
-	stroke-opacity: 0.85;
-	stroke-width: 1;
-	vector-effect: non-scaling-stroke;
-}
-.map .cell ellipse {
-	fill: none;
-	stroke: var(--tint);
-	stroke-width: 1.75;
-	stroke-linecap: round;
-	vector-effect: non-scaling-stroke;
-	opacity: 0;
-	stroke-dasharray: 13 4 4 4;
-	transform-box: fill-box;
-	transform-origin: center;
-}
-.map circle[aria-pressed="true"],
-.map circle:hover,
-.map circle:focus-visible {
-	stroke: white;
 	stroke-width: 1.6;
-	filter: drop-shadow(0 0 5px var(--tint));
+	vector-effect: non-scaling-stroke;
 }
-.map circle[aria-pressed="true"] + ellipse,
-.map circle:focus-visible + ellipse {
-	opacity: 1;
+.map circle:hover,
+.map circle:focus-visible,
+.map circle[aria-pressed="true"] {
+	stroke-width: 3;
+	filter: drop-shadow(0 0 5px #fff9);
 }
-@media (prefers-reduced-motion: no-preference) {
-	.map circle[aria-pressed="true"] + ellipse {
-		animation: orbit 24s linear infinite;
-	}
-	.map .signal.lit {
-		animation: flow 1.8s linear infinite;
-	}
-}
-@keyframes orbit {
-	to {
-		transform: rotate(360deg);
-	}
-}
-@keyframes flow {
-	to {
-		stroke-dashoffset: -26;
-	}
+.map-tools :where(button:disabled) {
+	opacity: 0.55;
 }
 .map text {
 	fill: #fff6ff;

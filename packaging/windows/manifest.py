@@ -2,11 +2,11 @@
 
 from pathlib import Path
 
-root = Path("artifacts/v05/dist/Sift")
+root = Path("artifacts/v052/dist/Sift")
 if not (root / "Sift.exe").is_file():
     raise RuntimeError("Missing Sift executable")
 entries = sorted(root.rglob("*"), key=lambda p: (-len(p.parts), p.name))
-with Path("artifacts/v05/uninstall-files.nsh").open("w", encoding="utf-8-sig") as out:
+with Path("artifacts/v052/uninstall-files.nsh").open("w", encoding="utf-8-sig") as out:
     for entry in entries:
         relative = str(entry.relative_to(root))
         if any(ch in relative for ch in '$"\n\r*?') or entry.is_symlink():
