@@ -44,6 +44,7 @@ with (
         "THIRD-PARTY.txt",
         "Sift.exe",
         "native.json",
+        "Setup.html",
         "START-HERE.txt",
         "encoder/onnx/model_quint8_avx2.onnx",
     ]:
