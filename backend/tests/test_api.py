@@ -38,6 +38,10 @@ def test_workflow(client):
             == 200
         )
 
+    act("worth")
+    assert state()["liked"] == [video["id"]]
+    act("undo")
+    assert not state()["liked"]
     act("save")
     act("save")
     assert len(state()["saved"]) == 1
@@ -81,7 +85,7 @@ def test_filters(client):
     )
     assert post("/catalogue", json=items).status_code == 200
     assert post("/settings", json={"languages": "de"}).status_code == 422
-    assert post("/settings", json={"shorts": False}).is_success
+    assert post("/settings", json={"shorts": False, "exploration": 100}).is_success
     assert post("/refresh").json()["added"] > 0
     feed = post("/state").json()["feed"]
     assert sum(v["creator"] == "A" for v in feed) == 1
@@ -179,3 +183,70 @@ def test_refresh_picks_reuses_catalogue_then_reports_cooldown(client, monkeypatc
     assert refill().status_code == 429
     assert calls == [True]
     assert post("/state").json()["feed"] == state["feed"]
+
+
+def test_focused_picks_respect_hidden_subjects_and_leave_feed_intact(
+    client, tmp_path, monkeypatch
+):
+    from sift import api
+    from sift.db import database
+
+    monkeypatch.setattr(
+        api,
+        "public_profile",
+        lambda db: dict(
+            atlas=[dict(label="Chess", strength=3, support=3, children=[])]
+        ),
+    )
+    with database(tmp_path / "s") as db:
+        db.executemany(
+            "INSERT INTO candidates VALUES(?,?,?,'channel',500,'en')",
+            [
+                ("one", "Chess tactics", "Studio"),
+                ("two", "Chess endgames", "Studio"),
+                ("three", "Chess and more", "Blocked"),
+                ("four", "Cooking pasta", "Food"),
+            ],
+        )
+        db.execute(
+            "INSERT INTO actions(video,title,creator,kind) VALUES('video','Old title','Blocked','block')"
+        )
+    assert client.post("/focus", json={"key": "Invalid"}).status_code == 400
+    assert len(client.post("/focus", json={"key": "Chess"}).json()["feed"]) == 1
+    assert client.post("/settings", json={"weights": {"Chess": -2}}).status_code == 200
+    assert not client.post("/focus", json={"key": "Chess"}).json()["feed"]
+    with database(tmp_path / "s") as db:
+        assert not db.execute("SELECT 1 FROM impressions").fetchone()
+
+
+def test_first_view_prepares_once_without_recording_impressions(client, monkeypatch):
+    from sift import api
+
+    calls = []
+    original = api.public_profile
+    monkeypatch.setattr(
+        api, "public_profile", lambda db: {**original(db), "version": api.NEURAL}
+    )
+    monkeypatch.setattr(api.NextPage, "prepare", lambda self: calls.append(1))
+    assert client.post("/state").status_code == 200
+    assert not calls
+    assert (
+        client.post(
+            "/catalogue",
+            json=[
+                {
+                    "id": "abcdefghijk",
+                    "title": "A pottery demonstration",
+                    "creator": "Studio",
+                    "language": "en",
+                }
+            ],
+        ).status_code
+        == 200
+    )
+    assert client.get("/health").status_code == 200
+    assert not calls
+    for _ in range(2):
+        result = client.post("/state").json()
+        assert result["metrics"]["impressions"] == 0
+    assert calls == [1]

@@ -121,6 +121,7 @@ if __name__ == "__main__":
             async def on_tick(self, counter: int) -> bool:
                 if (
                     not getattr(app.state, "inflight", 0)
+                    and not app.state.refill.locked()
                     and time.monotonic() - app.state.last_request > 120
                 ):
                     return True

@@ -35,6 +35,14 @@ COMMIT;
 """
 
 
+V3 = """
+BEGIN IMMEDIATE;
+CREATE TABLE IF NOT EXISTS channels(id TEXT PRIMARY KEY,due INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS supply(id INTEGER PRIMARY KEY,due INTEGER,day INTEGER,requests INTEGER,status TEXT);
+COMMIT;
+"""
+
+
 @contextmanager
 def database(path: Path) -> Iterator[sqlite3.Connection]:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -49,5 +57,54 @@ def database(path: Path) -> Iterator[sqlite3.Connection]:
             db.executescript(V2)
         elif version > 2:
             raise RuntimeError("Unsupported database version")
+        if not db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='channels'"
+        ).fetchone():
+            db.executescript(V3)
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS creator_links(video TEXT PRIMARY KEY,channel TEXT NOT NULL)"
+        )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS creator_checks(channel TEXT PRIMARY KEY,due INTEGER NOT NULL)"
+        )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS public_links(video TEXT PRIMARY KEY,channel TEXT NOT NULL)"
+        )
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS title_language(digest BLOB PRIMARY KEY,accepted INTEGER NOT NULL)"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS impressions_by_video ON impressions(video,batch)"
+        )
         with db:
+            expired = db.execute("""SELECT c.id,c.title FROM candidates c JOIN origin o ON o.video=c.id
+              WHERE c.source='uploads' AND o.created<=datetime('now','-28 days')""").fetchall()
+            if db.execute(
+                "SELECT 1 FROM public_cache WHERE key LIKE 'uploads:%' AND expires<unixepoch()-604800 LIMIT 1"
+            ).fetchone():
+                db.execute(
+                    "DELETE FROM public_cache WHERE key LIKE 'uploads:%' AND expires<unixepoch()-604800"
+                )
+                db.commit()
+            if expired:
+                from hashlib import sha256
+
+                from .encoder import REVISION
+
+                ids = [(row[0],) for row in expired]
+                db.executemany(
+                    "DELETE FROM embeddings WHERE digest=?",
+                    [
+                        (sha256((REVISION + row[1]).encode()).hexdigest(),)
+                        for row in expired
+                    ],
+                )
+                db.executemany(
+                    "DELETE FROM creator_links WHERE video=? AND video NOT IN (SELECT id FROM videos)",
+                    ids,
+                )
+                db.executemany("DELETE FROM impressions WHERE video=?", ids)
+                db.executemany("DELETE FROM origin WHERE video=?", ids)
+                db.executemany("DELETE FROM candidates WHERE id=?", ids)
+                db.commit()
             yield db

@@ -18,23 +18,34 @@ const health = async () =>
 	);
 if (await health())
 	throw Error("Stop the existing engine before the smoke test");
-const engine = spawn(
-	bundled
-		? resolve(bundled, "Sift.exe")
-		: process.env.PYTHON || resolve(".venv/Scripts/python.exe"),
-	bundled
-		? process.env.SIFT_TEST_LAUNCHER
-			? []
-			: ["--smoke"]
-		: ["-m", "sift"],
-	{
-		cwd: "backend",
-		env: { ...process.env, LOCALAPPDATA: root },
-		windowsHide: true,
-	},
-);
-let context;
-try {
+function startEngine(restart = false) {
+	return spawn(
+		bundled
+			? resolve(bundled, "Sift.exe")
+			: process.env.PYTHON || resolve(".venv/Scripts/python.exe"),
+		bundled
+			? restart
+				? ["--auto"]
+				: process.env.SIFT_TEST_LAUNCHER
+					? []
+					: ["--smoke"]
+			: ["-m", "sift"],
+		{
+			cwd: "backend",
+			env: { ...process.env, LOCALAPPDATA: root },
+			windowsHide: true,
+		},
+	);
+}
+let engine = startEngine();
+async function stopFixture() {
+	if (engine.exitCode === null && engine.signalCode === null) {
+		const done = once(engine, "exit");
+		engine.kill();
+		await done;
+	}
+}
+async function waitReady() {
 	engine.stderr.on("data", (data) =>
 		console.error(data.toString().slice(-800)),
 	);
@@ -44,6 +55,10 @@ try {
 			throw Error("Isolated test engine failed");
 		await new Promise((resolve) => setTimeout(resolve, 300));
 	}
+}
+let context;
+try {
+	await waitReady();
 	const manifest = JSON.parse(
 		await readFile(join(ext, "manifest.json"), "utf8"),
 	);
@@ -78,6 +93,16 @@ try {
 	const cards = page.locator("article a");
 	const examples = page.getByText(/^Starter collection ·/);
 	await examples.waitFor({ timeout: 60000 });
+	await page
+		.getByRole("button", { name: "Enable automatic refills" })
+		.waitFor();
+	assert.equal(
+		await page.getByLabel("Include channels I watch regularly").isChecked(),
+		false,
+	);
+	await page.getByRole("button", { name: "Import a local catalogue" }).click();
+	assert.ok(await page.getByLabel("Independent video catalogue").isVisible());
+	await page.getByText("Discover", { exact: true }).click();
 	await examples.click();
 	await cards.first().waitFor({ timeout: 60000 });
 	const first = await cards.first().getAttribute("href");
@@ -103,11 +128,14 @@ try {
 	await page.getByText("Watchlist", { exact: true }).click();
 	assert.equal(await cards.count(), 1);
 	await page.getByText("Settings", { exact: true }).click();
-	await page.getByText("Run local replay").click();
-	await page.getByText(/Import at least 30/).waitFor();
-	if (bundled)
-		assert.match(await page.locator("main").textContent(), /MiniLM-int8/);
+	assert.doesNotMatch(
+		await page.locator("main").textContent(),
+		/MiniLM|Run local replay/,
+	);
+	await page.getByLabel("Verify English audio at 100%").waitFor();
 	await page.getByText("Discover", { exact: true }).click();
+	if (await page.locator(".source-toggle").isVisible())
+		await page.getByRole("button", { name: "Search", exact: true }).click();
 	await page.getByText("Find more videos online").click();
 	await page
 		.locator('input[aria-label="Topic to share with public search"]')
@@ -208,6 +236,7 @@ try {
 		.getByText("Undo")
 		.click();
 	await page.getByText("Undone", { exact: true }).waitFor();
+	await page.getByText("Import & data", { exact: true }).click();
 	const download = page.waitForEvent("download");
 	await page.getByText("Export", { exact: true }).click();
 	const artifact = await download;
@@ -234,6 +263,7 @@ try {
 	await page.getByLabel("Load thumbnails from YouTube").uncheck();
 	await page.getByText("Save preferences", { exact: true }).click();
 	await page.getByText("Preferences saved").waitFor();
+	await page.getByText("Import & data", { exact: true }).click();
 	const catalogue = [
 		"Pottery glazing",
 		"Jazz improvisation",
@@ -264,15 +294,32 @@ try {
 	await page.getByText(/Added 15 of 15/).waitFor();
 	await page.getByRole("button", { name: "Discover", exact: true }).click();
 	await page.getByRole("button", { name: "Refresh picks" }).click();
-	await page.getByText(/\d+ discover(?:y|ies)$/).waitFor();
+	// This fixture has no recurring channels or recent repeat watches.
+	await page.getByText(/Previous selection kept/).waitFor();
+	await page.locator("#intensity").press("End");
+	await page.getByText("Updated for 100% exploration.").waitFor();
 	assert.equal(await page.locator("article img").count(), 0);
 	const fresh = await cards.first().getAttribute("href");
 	assert.ok(fresh.includes("example00"));
+	// Reopen the same synthetic catalogue after a full engine restart.
+	// Only the child created by this test is ever stopped.
+	await stopFixture();
+	if (await health()) throw Error("Fixture port is occupied");
+	const cold = performance.now();
+	engine = startEngine(true);
+	await waitReady();
+	const ready = performance.now();
 	await page.reload();
 	await cards.first().waitFor();
+	console.log(
+		"cold engine and visible cards ms",
+		Math.round(ready - cold),
+		Math.round(performance.now() - cold),
+	);
 	assert.equal(await cards.first().getAttribute("href"), fresh);
 	assert.equal(await page.locator("article img").count(), 0);
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
+	await page.getByText("Import & data", { exact: true }).click();
 	page.once("dialog", (dialog) => dialog.accept());
 	await page.getByText("Delete data").click();
 	await page.getByText("Local data deleted").waitFor();
@@ -287,9 +334,5 @@ try {
 	);
 } finally {
 	await context?.close();
-	if (engine.exitCode === null) {
-		const done = once(engine, "exit");
-		engine.kill();
-		await done;
-	}
+	await stopFixture();
 }

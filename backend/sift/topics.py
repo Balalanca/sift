@@ -4,9 +4,11 @@ Latent clusters are useful for retrieval, but do not establish topic names.
 """
 
 import re
+import sqlite3
 from collections import Counter, defaultdict
 from datetime import datetime
 from functools import lru_cache
+from hashlib import sha256
 
 # Subtopics must occur within an observation matching their parent. No single
 # artist, uploader or unconstrained TF-IDF keyword can become a root.
@@ -216,10 +218,57 @@ ROOTS = {name: pattern(terms) for name, terms in MUSIC.items()}
 ROOTS.update({name: pattern(terms) for name, (terms, _) in SUBJECTS.items()})
 
 
+LANGUAGES = (
+    r"hindi|urdu|tamil|telugu|bengali|marathi|malayalam|kannada|punjabi|arabic|"
+    r"french|spanish|italian|german|russian|portuguese|japanese|korean|mandarin|"
+    r"indonesian|vietnamese|thai|polish|turkish|romanian|dutch|greek|tagalog"
+)
+AUDIO_LABEL = re.compile(
+    rf"\b(?:in (?:{LANGUAGES})(?:\s*[-–—|:()\[\]#]|\s*$)|(?:{LANGUAGES}) (?:dub(?:bed)?|audio|voiceover|narration)\b)",
+    re.I,
+)
+QUOTED_WORK = re.compile(r"""\s[-–—]\s*["“]([^"”]{4,120})["”]\s*$""")
+
+
+@lru_cache(maxsize=32768)
+def ambiguous_audio(title: str) -> bool:
+    # Feed-level English labels can refer to the surrounding series.
+    if AUDIO_LABEL.search(title):
+        return True
+    if '"' in title or "“" in title:
+        match = QUOTED_WORK.search(title)
+        if match:
+            work = match[1]
+            if len(work.split()) >= 3:
+                return True
+    return False
+
+
+@lru_cache(maxsize=16384)
+def recheck_case(title: str) -> bool:
+    # Feed imports can carry a guessed English label. All-caps text hides
+    # language cues from langid, so check it again in normal case.
+    return (
+        re.sub(r"\b(?:feat|ft|featuring)\b", "", title, flags=re.I).isupper()
+        and len(title.split()) >= 4
+        and not re.search(
+            r"\b(THE|WITH|THIS|HOW|WHY|WHAT|YOUR|REACTION|OFFICIAL)\b", title
+        )
+    )
+
+
 @lru_cache(maxsize=16384)
 def english(title: str, language: str = "") -> bool:
     if language and language.lower().replace("_", "-").split("-")[0] != "en":
         return False
+    if ambiguous_audio(title):
+        if AUDIO_LABEL.search(title):
+            return False
+        work = QUOTED_WORK.search(title)
+        if work and not english(work[1]):
+            return False
+    if recheck_case(title):
+        return english(title.lower())
     if language and language.lower().startswith("en"):
         return True
     if any(len(part) > 35 and "_" in part for part in title.split()):
@@ -239,6 +288,34 @@ def english(title: str, language: str = "") -> bool:
     ):
         return True
     return bool(langid.classify(clean)[0] == "en")
+
+
+def english_titles(db: sqlite3.Connection, titles: list[str]) -> set[str]:
+    """Invalidate only the ambiguous titles affected by the new screen."""
+    indexed = {
+        sha256(
+            (("en-v4:" if ambiguous_audio(t) else "en-v3:") + t).encode()
+        ).digest(): t
+        for t in set(titles)
+        if t
+    }
+    keys = list(indexed)
+    labels: dict[bytes, int] = {}
+    for start in range(0, len(keys), 400):
+        chunk = keys[start : start + 400]
+        labels.update(
+            db.execute(
+                "SELECT digest,accepted FROM title_language WHERE digest IN ("
+                + ",".join("?" * len(chunk))
+                + ")",
+                chunk,
+            )
+        )
+    missing = [(k, int(english(indexed[k]))) for k in keys if k not in labels]
+    if missing:
+        db.executemany("INSERT OR REPLACE INTO title_language VALUES(?,?)", missing)
+        labels.update(missing)
+    return {indexed[k] for k, v in labels.items() if v == 1}
 
 
 def build_atlas(rows: list[tuple[str, str, str, str]], now: datetime) -> list[dict]:

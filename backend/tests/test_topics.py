@@ -44,3 +44,14 @@ def test_english_only():
     assert not english("Cum facem o prajitura pentru copii")
     assert not english("How to play chess", "de")
     assert not english("Как играть в шахматы")
+
+
+def test_guessed_english_label_on_all_caps():
+    assert not english("IL VIAGGIO DI QUESTA NOTTE", "en")
+    assert english("HOW TO THROW A CLAY POT", "en")
+    assert not english("HOW TO THROW A CLAY POT", "fr")
+
+
+def test_title_case_guest_credit_does_not_override_language():
+    assert not english("IL VIAGGIO DI QUESTA NOTTE feat. IL CORO", "en")
+    assert english("THIS IS THE NIGHT feat. THE CHOIR", "en")

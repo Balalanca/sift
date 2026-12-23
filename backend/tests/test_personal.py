@@ -158,7 +158,7 @@ def test_strict_mix(percent, new):
         items,
         vectors,
         topics,
-        {"c20"},
+        {f"c{i}" for i in range(24, 40)} if 0 < percent <= 50 else {"c20"},
         {"21": -0.25},
         percent,
         True,
@@ -181,6 +181,35 @@ def test_zero_exploration_no_profile(tmp_path):
             "INSERT INTO candidates VALUES('abc12345678','Ancient pottery','Studio','independent',NULL,'en')"
         )
         assert refresh(db) == 0
+
+
+def test_weak_fragments_do_not_accumulate_into_feedback():
+    from scipy.sparse import csr_matrix
+
+    from sift.ranking import feedback_scores
+
+    examples = csr_matrix(np.tile([1.0, 0.0], (1000, 1)))
+    scores = feedback_scores(
+        csr_matrix([[0.08, 0.99], [1.0, 0.0]]), examples, np.full(1000, -0.4)
+    )
+    assert scores[0] == 0 and scores[1] < -0.4
+
+
+def test_large_profile_discounts_only_shared_similarity():
+    topics = [
+        dict(center=row, label="Subject", state="Established")
+        for row in np.eye(17)[:16]
+    ]
+    vectors = np.full((4, 17), 0.11)
+    vectors[:, 0] = [0.39, 0.47, 0.39, 0.39]
+    vectors[2, 1:] = 0
+    vectors[:, -1] = np.sqrt(1 - (vectors[:, :-1] ** 2).sum(axis=1))
+    items = [dict(id=str(j), creator=str(j)) for j in range(4)]
+    picks = choose(
+        items, vectors, topics, set(), {}, 100, True, Counter(), excluded={"3"}
+    )
+    assert [i for i, _ in picks] == ["0"]
+    assert "Explore a new subject" in picks[0][1]
 
 
 def test_successive_unfamiliar_batches_never_repeat_creators():
@@ -246,6 +275,24 @@ def test_rotation_respects_impressions_filters_and_freshness(tmp_path, monkeypat
             "INSERT INTO candidates VALUES(?,?,?,'independent',NULL,'en')",
             [(str(i), f"Chess game {i}", f"Studio {i}") for i in range(n)],
         )
+        # A cluster alone cannot establish a Home interest.
+        for day in (1, 2):
+            db.execute(
+                "INSERT INTO videos VALUES(?,?,'Chess school')",
+                (f"watched{day}", f"Chess lesson {day}"),
+            )
+            db.execute(
+                "INSERT INTO events VALUES(?,datetime('now',?))",
+                (f"watched{day}", f"-{day} days"),
+            )
+        for i in range(60):
+            db.execute(
+                "INSERT INTO videos VALUES(?, 'Chess lesson', ?)",
+                (f"known{i}", f"Studio {i}"),
+            )
+            db.execute(
+                "INSERT INTO events VALUES(?,datetime('now','-2 days'))", (f"known{i}",)
+            )
         db.execute("INSERT INTO videos VALUES('60','Game','Studio 60')")
         db.execute("INSERT INTO checks(video,status) VALUES('61','unavailable')")
         for i, k in enumerate(["watched", "reject", "block"], 62):

@@ -1,4 +1,6 @@
+import { drift } from "./drift";
 export type Topic = {
+	key?: string;
 	label: string;
 	children?: Topic[];
 	videos?: number;
@@ -14,7 +16,7 @@ export type Topic = {
 	lastDays?: number;
 	spanDays?: number;
 };
-const palette = ["#eccb88", "#a1d9bd", "#8dc7be", "#d7bb81", "#84bca7"];
+const palette = ["#ff667a", "#f1f3fc", "#8bcaff", "#d6b7ff", "#ffa888"];
 const compactNames: Record<string, string> = {
 	"Role-playing games": "RPGs",
 	Programming: "Coding",
@@ -35,20 +37,53 @@ function shape<K extends keyof SVGElementTagNameMap>(
 	for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
 	return node;
 }
+function stars(svg: SVGSVGElement, height: number) {
+	// Repeatable positions keep the sky still as the selection changes.
+	let seed = 414;
+	const random = () => {
+		seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+		return seed / 4294967296;
+	};
+	const sky = shape("g", {
+		"aria-hidden": "true",
+		"pointer-events": "none",
+		class: "stars",
+	});
+	for (let i = 0; i < height * 0.92; i++) {
+		const x = random() * 370,
+			y = random() * height;
+		const r = 0.18 + random() ** 4 * 0.62;
+		const bright = i % 35 === 0;
+		sky.append(
+			shape("path", {
+				d: bright
+					? "M0 -3 .35 -.35 2.5 0 .35 .35 0 3 -.35 .35 -2.5 0 -.35 -.35Z"
+					: "M0 0h.01",
+				transform: `translate(${x.toFixed(2)} ${y.toFixed(2)})`,
+				fill: "#f1fcff",
+				stroke: i % 3 ? "#faffff" : "#abceff",
+				"stroke-width": bright ? 0.2 : r * 2,
+				"stroke-linecap": "round",
+				opacity: 0.18 + random() * 0.62,
+			}),
+		);
+	}
+	svg.append(sky);
+}
 function dial(svg: SVGSVGElement) {
 	const defs = shape("defs", {});
 	for (const [i, tone] of palette.entries()) {
 		const grad = shape("radialGradient", {
-			id: `jade-${i}`,
+			id: `cell-${i}`,
 			cx: "40%",
 			cy: "30%",
 			r: "76%",
 		});
 		for (const [offset, color, opacity] of [
-			[0, tone, 0.22],
-			[0.65, "#1b584b", 0.57],
-			[0.94, "#10372f", 0.86],
-			[1, tone, 0.23],
+			[0, tone, 0.36],
+			[0.58, "#252940", 0.64],
+			[0.9, "#101426", 0.89],
+			[1, tone, 0.42],
 		] as const)
 			grad.append(
 				shape("stop", { offset, "stop-color": color, "stop-opacity": opacity }),
@@ -115,11 +150,11 @@ function pack(items: Topic[], width: number, height: number): Disc[] {
 		for (const a of placed) {
 			for (let k = 0; k < 36; k++) {
 				const angle = (k * Math.PI) / 18;
-				const px = a.x + Math.cos(angle) * (a.r + r + 9),
-					py = a.y + Math.sin(angle) * (a.r + r + 9);
+				const px = a.x + Math.cos(angle) * (a.r + r + 6),
+					py = a.y + Math.sin(angle) * (a.r + r + 6);
 				if (
 					placed.some(
-						(b) => (b.x - px) ** 2 + (b.y - py) ** 2 < (b.r + r + 8.99) ** 2,
+						(b) => (b.x - px) ** 2 + (b.y - py) ** 2 < (b.r + r + 5.99) ** 2,
 					)
 				)
 					continue;
@@ -134,7 +169,7 @@ function pack(items: Topic[], width: number, height: number): Disc[] {
 				}
 			}
 		}
-		if (placed.length && !Number.isFinite(best)) x = right + r + 9;
+		if (placed.length && !Number.isFinite(best)) x = right + r + 6;
 		placed.push({ x, y, r, topic });
 		left = Math.min(left, x - r);
 		right = Math.max(right, x + r);
@@ -154,19 +189,20 @@ export function atlas(
 	source: Topic[],
 	aliases: Record<string, string> = {},
 	rename?: (key: string, name: string) => void,
+	reload?: HTMLButtonElement,
+	customize?: (key: string, leaf: boolean) => HTMLElement,
 ) {
 	const topics: Topic[] = source.map((t) => ({
 		...t,
-		label: aliases[t.label] || t.label,
+		label: aliases[t.key ?? t.label] || t.label,
 		children: t.children?.map((c) => ({
 			...c,
-			label: aliases[t.label + "/" + c.label] || c.label,
+			label: aliases[c.key ?? t.label + "/" + c.label] || c.label,
 		})),
 	}));
 	const box = document.createElement("div");
 	if (!topics.length) {
-		box.textContent =
-			"No recurring subjects yet. A topic needs three distinct English videos across two or more days.";
+		box.textContent = "No recurring interests yet.";
 		return box;
 	}
 	const picker = document.createElement("select");
@@ -181,34 +217,27 @@ export function atlas(
 	const tools = document.createElement("div");
 	tools.className = "map-tools";
 	const back = document.createElement("button");
-	back.ariaLabel = "Reset interest map";
-	back.textContent = "Overview";
+	back.ariaLabel = "Back to all interests";
+	back.textContent = "← Back";
+	back.title = "All interests (Esc)";
+	back.className = "map-back";
 	const legend = document.createElement("small");
 	const info = document.createElement("p");
 	info.setAttribute("aria-live", "polite");
 	const trend = document.createElement("div");
 	trend.className = "trend";
-	tools.append(picker, back);
+	tools.append(back, picker);
+	if (reload) tools.append(reload);
 	box.className = "atlas";
 	const viewport = document.createElement("div");
 	viewport.className = "viewport";
-	const zoom = document.createElement("button");
-	zoom.textContent = "2×";
-	zoom.ariaLabel = "Toggle map zoom";
-	zoom.ariaPressed = "false";
-	zoom.onclick = () => {
-		const on = zoom.ariaPressed !== "true";
-		zoom.ariaPressed = String(on);
-		zoom.textContent = on ? "1×" : "2×";
-		svg.style.width = on ? "200%" : "100%";
-		viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
-		viewport.scrollTop = (viewport.scrollHeight - viewport.clientHeight) / 2;
-	};
-	tools.append(zoom);
+	let overviewTop = 0;
+	let focused = false;
 	viewport.append(svg);
 	const editor = document.createElement("form");
 	editor.className = "rename";
-	box.append(tools, viewport, legend, info, trend, editor);
+	const controls = document.createElement("div");
+	box.append(tools, controls, viewport, legend, info, trend, editor);
 
 	for (const [i, t] of topics.entries()) {
 		picker.add(new Option(t.label, String(i)));
@@ -223,19 +252,42 @@ export function atlas(
 				: t.lastDays === 0
 					? " · Today"
 					: ` · ${t.lastDays}d ago`;
-		info.textContent = `${t.label} · ${t.state} · ${t.support} views · ${t.videos ?? t.support} videos${days}${recent}`;
+		const unique =
+			t.videos && t.videos !== t.support ? " · " + t.videos + " videos" : "";
+		info.textContent =
+			t.label +
+			" · " +
+			t.support +
+			(t.support === 1 ? " view" : " views") +
+			unique +
+			days +
+			recent +
+			(t.state ? " · " + t.state : "");
 		const months = Object.entries(t.months ?? {}).slice(-12);
 		const peak = Math.max(1, ...months.map(([, v]) => v));
 		trend.replaceChildren();
+		if (months.length) {
+			const caption = document.createElement("small");
+			caption.textContent = "Monthly views";
+			trend.append(caption);
+		}
 		for (const [month, count] of months) {
 			const bar = document.createElement("span");
 			bar.style.height = `${Math.max(3, (30 * count) / peak)}px`;
 			bar.ariaLabel = bar.title = `${month} · ${count} views`;
 			bar.role = "img";
-			trend.append(bar);
+			const column = document.createElement("div");
+			const monthLabel = document.createElement("small");
+			monthLabel.textContent = new Date(month + "-01T00:00:00Z")
+				.toLocaleString("en", { month: "short", timeZone: "UTC" })
+				.slice(0, months.length > 6 ? 1 : 3);
+			column.append(bar, monthLabel);
+			trend.append(column);
 		}
 	}
+	let frame = 0;
 	function paint() {
+		if (frame) cancelAnimationFrame(frame);
 		const selected = picker.value;
 		const [parent, child] = selected.split(".").map(Number);
 		const active = selected ? topics[parent] : undefined;
@@ -243,21 +295,29 @@ export function atlas(
 		const height = Math.max(316, Math.round(100 * Math.sqrt(visible.length)));
 		svg.setAttribute("viewBox", `0 0 370 ${height}`);
 		svg.style.aspectRatio = `370 / ${height}`;
+		if (active && !focused) overviewTop = viewport.scrollTop;
+		focused = !!active;
+		if (reload) reload.hidden = focused;
 		back.disabled = !active;
 		back.hidden = !active;
-		legend.textContent = active
-			? "Select Overview to see all interests."
-			: "Larger circles reflect more recent, repeated viewing.";
-		info.textContent = "Select any circle to explore its activity.";
+		legend.textContent = active ? "" : "Size reflects recent viewing.";
+		info.textContent = "";
 		trend.replaceChildren();
 		editor.replaceChildren();
+		controls.replaceChildren();
 		if (active) {
 			describe(active.children?.[child] ?? active);
 			const original = source[parent];
 			const leaf = original.children?.[child];
-			const key = leaf ? original.label + "/" + leaf.label : original.label;
+			const key =
+				leaf?.key ??
+				(leaf
+					? original.label + "/" + leaf.label
+					: (original.key ?? original.label));
+			if (customize) controls.append(customize(key, key.includes("/")));
 			if (rename) {
 				const field = document.createElement("input");
+				field.type = "text";
 				field.ariaLabel = "Custom Atlas label";
 				field.placeholder = leaf?.label ?? original.label;
 				field.maxLength = 36;
@@ -282,6 +342,7 @@ export function atlas(
 		legend.className = "map-key";
 		svg.replaceChildren();
 		dial(svg);
+		stars(svg, height);
 		function label(
 			parentNode: SVGGElement,
 			text: string,
@@ -321,7 +382,7 @@ export function atlas(
 				cx: x,
 				cy: y,
 				r,
-				fill: `url(#jade-${tint})`,
+				fill: `url(#cell-${tint})`,
 				role: "button",
 				tabindex: 0,
 				"aria-label": t.label,
@@ -332,6 +393,10 @@ export function atlas(
 			title.textContent = `${t.label} · ${t.support} views`;
 			c.append(title);
 			function choose() {
+				if (active && selected === key) {
+					back.click();
+					return;
+				}
 				picker.value = key;
 				paint();
 				svg
@@ -344,8 +409,7 @@ export function atlas(
 				};
 				const reset = () => {
 					if (picker.value) return;
-					legend.textContent =
-						"Larger circles reflect more recent, repeated viewing.";
+					legend.textContent = "Size reflects recent viewing.";
 				};
 				c.onmouseenter = summary;
 				c.onfocus = summary;
@@ -361,7 +425,9 @@ export function atlas(
 			};
 			g.append(c);
 		}
-		for (const disc of pack(visible, 342, height - 28)) {
+		const discs = pack(visible, 342, height - 28);
+		const groups: SVGGElement[] = [];
+		for (const disc of discs) {
 			const t = disc.topic;
 			const i = topics.indexOf(t),
 				tint = i % palette.length,
@@ -370,6 +436,10 @@ export function atlas(
 				y = height / 2 + disc.y,
 				r = disc.r;
 			const group = shape("g", { class: "family" });
+			if (!active) {
+				groups.push(group);
+				group.classList.add("floating");
+			}
 			svg.append(group);
 			hit(group, t, x, y, r, String(i), color, tint);
 			bezel(group, x, y, r, color);
@@ -403,7 +473,7 @@ export function atlas(
 								width: 16,
 								height: h,
 								rx: 3,
-								fill: k === values.length - 1 ? "#ebca86" : "#a2cfb7",
+								fill: k === values.length - 1 ? "#ff5366" : "#c8c9d2",
 							}),
 						);
 						label(series, String(v), bx, y + 55 - h, step - 1, 11);
@@ -466,17 +536,56 @@ export function atlas(
 					label(g, d.topic.label, cx, cy, 1.9 * cr, Math.min(13, cr * 0.43));
 			}
 		}
+		viewport.scrollTop = active ? 0 : overviewTop;
+		if (active || !window.requestAnimationFrame || !window.matchMedia) return;
+		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+		const motion = drift(discs);
+		let last = 0;
+		function animate(now: number) {
+			if (!svg.isConnected) return;
+			frame = requestAnimationFrame(animate);
+			const dt = Math.min(0.04, (now - last) / 1000);
+			last = now;
+			if (reduced.matches) {
+				if (groups[0].hasAttribute("transform"))
+					for (const group of groups) group.removeAttribute("transform");
+				return;
+			}
+			if (
+				svg.matches(":focus-within,:active") ||
+				svg.querySelector("circle:hover")
+			)
+				return;
+			motion.step(dt);
+			for (const [i, g] of groups.entries()) {
+				const { dx, dy } = motion.bodies[i];
+				// Move the entire SVG subtree, including its rim, title, hit area and children.
+				g.setAttribute(
+					"transform",
+					"translate(" + dx.toFixed(3) + " " + dy.toFixed(3) + ")",
+				);
+			}
+		}
+		frame = requestAnimationFrame(animate);
 	}
 	back.onclick = () => {
 		picker.value = "";
 		paint();
+		picker.focus({ preventScroll: true });
 	};
 	picker.onchange = paint;
-	svg.onkeydown = (e) => {
-		if (e.key === "Escape" || e.key === "Home") {
+	svg.onclick = (e) => {
+		if (focused && e.target === svg) back.click();
+	};
+	box.onkeydown = (e) => {
+		if (
+			focused &&
+			(e.key === "Escape" ||
+				(e.key === "Home" && e.target instanceof SVGElement))
+		) {
 			e.preventDefault();
+			e.stopPropagation();
 			back.click();
-			picker.focus();
 		}
 	};
 	paint();

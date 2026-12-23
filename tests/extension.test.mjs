@@ -61,9 +61,27 @@ test("navigation, Atlas, safe titles, feedback and no automatic refresh", async 
 	assert.deepEqual(calls, ["session", "state"]);
 	assert.ok(d.querySelector("article a"));
 	assert.equal(d.querySelector("article b"), null);
-	d.querySelector("article button").click();
+	const actions = [];
+	w.fetch = async (url, options) => {
+		if (url.endsWith("/action")) {
+			const data = JSON.parse(options.body);
+			actions.push([data.kind, data.expected]);
+			state.liked = data.kind === "worth" ? [data.id] : [];
+			return Response.json({ changed: true });
+		}
+		return Response.json(state);
+	};
+	const rate = () => d.querySelector("article button");
+	rate().click();
 	await tick();
-	assert.ok(calls.includes("action"));
+	assert.equal(rate().ariaPressed, "true");
+	rate().click();
+	await tick();
+	assert.equal(rate().ariaPressed, "false");
+	assert.deepEqual(actions, [
+		["worth", undefined],
+		["undo", "worth"],
+	]);
 	const tabs = d.querySelectorAll("nav button");
 	tabs[1].click();
 	assert.ok(d.querySelector(".map circle"));
@@ -71,6 +89,30 @@ test("navigation, Atlas, safe titles, feedback and no automatic refresh", async 
 	assert.match(d.body.textContent, /Save a discovery/);
 	tabs[3].click();
 	assert.ok(d.querySelector("input[type=file]"));
+	w.close();
+});
+test("stalled startup releases the animation and offers a manual retry", async () => {
+	const w = popup();
+	const d = w.document;
+	let reads = 0;
+	w.fetch = async (url, options) => {
+		if (url.endsWith("/session")) return Response.json({ token: "fixture" });
+		reads++;
+		assert.ok(options.signal);
+		throw new w.DOMException("Timed out", "TimeoutError");
+	};
+	w.eval(read("popup.js"));
+	assert.ok(d.body.classList.contains("starting"));
+	await tick();
+	assert.equal(reads, 1);
+	assert.ok(!d.body.classList.contains("starting"));
+	const retry = d.querySelector("#notice button");
+	assert.equal(retry.textContent, "Retry");
+	retry.click();
+	assert.ok(d.body.classList.contains("starting"));
+	await tick();
+	assert.equal(reads, 2);
+	assert.ok(!d.body.classList.contains("starting"));
 	w.close();
 });
 test("offline recovery prompt", async () => {
@@ -81,6 +123,7 @@ test("offline recovery prompt", async () => {
 	w.eval(read("popup.js"));
 	await tick();
 	assert.match(w.document.body.textContent, /Retry/);
+	assert.equal(w.document.body.classList.contains("starting"), false);
 	w.close();
 });
 test("YouTube single page navigation without passive messages", () => {
@@ -192,12 +235,27 @@ test("preferences save together and text-only cards never create thumbnail reque
 			thumbnails: false,
 		},
 		stats: { events: 1 },
-		feed: [{ id: "abcdefghijk", creator: "Artist", title: "A sketch" }],
+		feed: [
+			{
+				id: "abcdefghijk",
+				creator: "Artist",
+				title: "A sketch",
+				reason: "Explore a new subject • New creator",
+			},
+		],
 		interests: [],
 		languages: {},
 		saved: [],
 		blocks: [],
 		remaining: 8,
+	};
+	let reloads = 0;
+	state.engine_version = "0.9.6";
+	w.chrome = {
+		runtime: {
+			getManifest: () => ({ version: "0.7.0" }),
+			reload: () => reloads++,
+		},
 	};
 	const changes = [];
 	w.fetch = async (url, options) => {
@@ -213,15 +271,56 @@ test("preferences save together and text-only cards never create thumbnail reque
 		[...d.querySelectorAll("button")]
 			.find((b) => b.textContent === name)
 			.click();
+	assert.match(d.body.textContent, /Sift versions differ/);
+	assert.equal(
+		d.querySelector(".mix").textContent,
+		"1 new angle · 1 new channel",
+	);
+	const slider = d.querySelector("#intensity");
+	slider.value = "50";
+	slider.dispatchEvent(new w.Event("input"));
+	assert.equal(
+		d.querySelector(".mix").textContent,
+		"8 new angles on familiar channels",
+	);
+	slider.value = "70";
+	slider.dispatchEvent(new w.Event("input"));
+	click("Reload Sift");
+	assert.equal(reloads, 1);
 	click("Refresh");
 	await tick();
 	assert.match(d.body.textContent, /Previous selection kept/);
 	assert.equal(d.querySelector("details").open, true);
 	click("Settings");
 	d.querySelector("input[type=text]").value = "spoilers";
-	const range = d.querySelector("input[type=range]");
-	range.value = "45";
-	range.dispatchEvent(new w.Event("change"));
+	const filter = (name) =>
+		[...d.querySelectorAll("label")]
+			.find((l) => l.textContent === name)
+			.querySelector("input");
+	filter("Show less often").value = "Pottery";
+	filter("Show rarely").value = "  Origami  ";
+	const refill = [...d.querySelectorAll("label")]
+		.find((l) => l.textContent.includes("Automatic refills"))
+		.querySelector("input");
+	const regular = [...d.querySelectorAll("label")]
+		.find((l) => l.textContent.includes("watch regularly"))
+		.querySelector("input");
+	const archive = [...d.querySelectorAll("label")]
+		.find((l) => l.textContent.includes("older uploads"))
+		.querySelector("input");
+	assert.equal(archive.disabled, true);
+	assert.equal(refill.checked, false);
+	refill.click();
+	assert.equal(archive.disabled, true);
+	regular.click();
+	assert.equal(archive.disabled, false);
+	archive.click();
+	assert.equal(archive.checked, true);
+	regular.click();
+	assert.equal(archive.checked, false);
+	assert.equal(archive.disabled, true);
+	assert.equal(d.querySelector("input[type=range]"), null);
+	assert.doesNotMatch(d.body.textContent, /MiniLM|Run local replay/);
 	await tick();
 	assert.equal(changes.length, 0);
 	click("Save preferences");
@@ -229,9 +328,16 @@ test("preferences save together and text-only cards never create thumbnail reque
 	assert.deepEqual(changes, [
 		{
 			...state.settings,
-			exploration: 45,
+			exploration: 70,
+			audio_check: false,
+			replenish: true,
+			creator_feeds: false,
+			older_uploads: false,
+			related_feeds: false,
 			languages: "en",
 			suppress: "spoilers",
+			less_often: "Pottery",
+			rarely: "Origami",
 		},
 	]);
 	w.close();
@@ -308,5 +414,56 @@ test("drafts combine aggregate interests locally, exclude title fragments and re
 	assert.equal(d.querySelector("input[type=text]").value, "woodwork birds");
 	assert.equal(checkbox.checked, false);
 	assert.deepEqual(calls, ["session", "state"]);
+	w.close();
+});
+
+test("first feed waits for opt-in and inventory before refreshing", async () => {
+	const w = popup();
+	const state = {
+		stats: { events: 3 },
+		settings: {
+			exploration: 30,
+			replenish: false,
+			creator_feeds: false,
+			rarely: "Origami",
+		},
+		metrics: { batches: 1 },
+		feed: [],
+		interests: [],
+		sample: 3,
+		has_inventory: false,
+		remaining: 8,
+		catalogue: 20,
+	};
+	const mutations = [];
+	w.fetch = async (url, options) => {
+		const path = url.split("/").pop();
+		if (path === "session") return Response.json({ token: "test" });
+		if (path === "state") return Response.json(state);
+		mutations.push(path);
+		if (path === "settings") {
+			state.settings = JSON.parse(options.body);
+			state.has_inventory = true;
+		}
+		return Response.json({ added: 1 });
+	};
+	w.eval(read("popup.js"));
+	await tick();
+	assert.deepEqual(mutations, []);
+	const enable = [...w.document.querySelectorAll("button")].find(
+		(b) => b.textContent === "Enable automatic refills",
+	);
+	enable.click();
+	await tick();
+	assert.deepEqual(mutations, ["settings"]);
+	assert.equal(state.settings.creator_feeds, false);
+	assert.equal(state.settings.replenish, true);
+	assert.equal(state.settings.rarely, "Origami");
+	for (let i = 0; i < 180 && mutations.length < 2; i++) await tick();
+	assert.deepEqual(mutations, ["settings", "refresh"]);
+	assert.equal(
+		w.document.querySelector("#notice").textContent,
+		"Your feed is ready.",
+	);
 	w.close();
 });

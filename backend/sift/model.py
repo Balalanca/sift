@@ -9,7 +9,7 @@ from typing import Any
 
 from . import encoder
 from .communities import decorate, label_terms
-from .topics import build_atlas, english
+from .topics import build_atlas, english, english_titles
 
 VERSION = "lsa-2"
 NEURAL = "MiniLM-int8-" + encoder.REVISION[:8]
@@ -287,7 +287,7 @@ def load(db: sqlite3.Connection) -> dict:
             if not valid_profile(data, full=True):
                 return rebuild(db)
             if data.get("version") == VERSION or (
-                data.get("version") == NEURAL and encoder.installed()
+                data.get("version") == NEURAL and encoder.verified()
             ):
                 return data
         except (ValueError, AttributeError, RecursionError):
@@ -308,7 +308,8 @@ def adapted(db: sqlite3.Connection, data: dict) -> list[dict]:
       (SELECT video FROM actions WHERE active=1 AND kind='reject')
       ORDER BY id DESC LIMIT 200""")
     )
-    rows = [row for row in rows if english(row["title"])]
+    accepted = english_titles(db, [r["title"] for r in rows])
+    rows = [row for row in rows if row["title"] in accepted]
     if not rows:
         return topics
     vectors = encoder.cached(db, [r["title"] for r in rows])

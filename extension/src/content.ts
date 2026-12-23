@@ -9,6 +9,7 @@ function mark(path: string, size = 18, view = 24) {
 	svg.append(line);
 	return svg;
 }
+const feedbackVersion = "0.9.6";
 function mount() {
 	const old = document.querySelector("#sift-feedback");
 	const id = new URL(location.href).searchParams.get("v");
@@ -21,7 +22,9 @@ function mount() {
 		document.querySelector("ytd-watch-metadata #title");
 	if (
 		!target ||
-		(target.nextElementSibling === old && old?.getAttribute("data-id") === id)
+		(target.nextElementSibling === old &&
+			old?.getAttribute("data-id") === id &&
+			old?.getAttribute("data-sift-version") === feedbackVersion)
 	)
 		return;
 	old?.remove();
@@ -30,36 +33,36 @@ function mount() {
 	host.style.cssText =
 		"display:block;position:relative;width:100%;min-width:0;clear:both;container-type:inline-size";
 	host.dataset.id = id;
+	host.dataset.siftVersion = feedbackVersion;
 	const root = host.attachShadow({ mode: "closed" });
 	const css = document.createElement("style");
 	css.textContent = `
-:host{color-scheme:dark}
+:host{color-scheme:light}
+.bar{background:#f2f2f2;color:#0f0f0f}
+.status{color:#606060}
+:host-context(html[dark]) .bar{background:#272727;color:#f1f1f1}
+:host-context(html[dark]) .status{color:#aaa}
 *{box-sizing:border-box}
-.wrap{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:9px 0 5px;text-align:left;direction:ltr;font:500 13px/1.2 "Segoe UI",Roboto,Arial,sans-serif}
-.bar{display:inline-flex;align-items:center;max-width:100%;gap:2px;border-radius:24px;padding:3px;background:linear-gradient(112deg,#0d493b,#062d26 72%);box-shadow:inset 0 0 0 1px #bda36c66,0 1px 3px #001c161f;color:#f7f3e7}
-.brand{display:flex;align-items:center;gap:6px;padding:0 12px 0 9px;margin-right:3px;border-right:1px solid #dbbd804f;color:#edce8f;font:20px/1 Georgia,serif;letter-spacing:-.4px}
+.wrap{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:9px 0 5px;text-align:left;direction:ltr;font:500 13px/1.2 Roboto,"Segoe UI",Arial,sans-serif}
+.bar{display:inline-flex;align-items:center;max-width:100%;gap:2px;border-radius:24px;padding:3px}
+.brand{display:flex;align-items:center;gap:6px;padding:0 12px 0 9px;margin-right:3px;border-right:1px solid color-mix(in srgb,currentColor 20%,transparent);font:700 17px/1 Roboto,Arial,sans-serif;letter-spacing:-.4px}
 svg{display:block;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
-button,.more{display:inline-flex;align-items:center;justify-content:center;gap:7px;position:relative;border:0;border-radius:18px;background:transparent;color:inherit;cursor:pointer;height:32px;padding:0 11px;font:inherit;white-space:nowrap;transition:background .15s,color .15s}
-button svg{color:#ebcc8d}
-button+button svg{color:#afcebf}
-button:hover,.more:hover{background:#ffffff19}
-button:focus-visible,.more:focus-within{outline:2px solid #ffdc96;outline-offset:-2px}
-button[aria-pressed=true]{background:#e8c887;color:#092f27}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;position:relative;border:0;border-radius:18px;background:transparent;color:inherit;cursor:pointer;height:32px;padding:0 11px;font:inherit;white-space:nowrap;transition:background .15s}
+.brand svg{color:#fff;background:#ff0033;border-radius:7px;padding:3px;stroke-width:2.4}
+button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+button:focus-visible{outline:2px solid #3ea6ff;outline-offset:-2px}
+button[aria-pressed=true]{background:#cf0029;color:#fff}button:last-of-type[aria-pressed=true]{background:#404040}
 button[aria-pressed=true] svg{color:inherit}
 button:first-of-type[aria-pressed=true] svg{fill:currentColor}
-.more{height:32px;width:32px;padding:0;color:#e5c787;background:#001d1738}
-.more svg{stroke-width:3.2}
-select{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0}
-option{background:#0b352c;color:#fff4db;font:14px "Segoe UI",sans-serif}
-.status{color:var(--yt-spec-text-secondary,#687c73);font-size:12px}
+.status{font-size:12px}
 .status:empty{display:none}
 [aria-busy=true]{cursor:progress;opacity:.8}
 @container(max-width:365px){button{padding:0 7px;gap:4px}.brand{padding:0 8px 0 6px;gap:4px;font-size:18px}.wrap{font-size:12px}}
 @container(max-width:305px){.brand span{display:none}button{padding:0 5px}}
 @container(max-width:251px){button span{display:none}.brand{margin:0}button{width:34px}}
 @container(max-width:154px){.bar{flex-wrap:wrap}.brand{display:none}}
-@media(prefers-reduced-motion:reduce){button,.more{transition:none}}
-@media(forced-colors:active){.bar,button,.more{border:1px solid ButtonText}button[aria-pressed=true]{outline:2px solid Highlight}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+@media(forced-colors:active){.bar,button{border:1px solid ButtonText}button[aria-pressed=true]{outline:2px solid Highlight}}
 `;
 	const wrap = document.createElement("div");
 	wrap.className = "wrap";
@@ -103,7 +106,13 @@ option{background:#0b352c;color:#fff4db;font:14px "Segoe UI",sans-serif}
 				status.textContent = "Creator unavailable";
 				return;
 			}
-			const ok = await chrome.runtime.sendMessage({ id, kind, title, creator });
+			const ok = await chrome.runtime.sendMessage({
+				id,
+				kind,
+				title,
+				creator,
+				...(kind === "undo" ? { expected: actions.at(-1) } : {}),
+			});
 			if (!ok) {
 				status.textContent = "Sift offline · Try again";
 				return;
@@ -116,12 +125,7 @@ option{background:#0b352c;color:#fff4db;font:14px "Segoe UI",sans-serif}
 				.find((action) => ratings.has(action));
 			for (const [key, control] of ratings)
 				control.setAttribute("aria-pressed", String(key === active));
-			status.textContent =
-				kind === "undo"
-					? "Undone"
-					: kind === "block"
-						? "Creator blocked"
-						: "Saved in Sift";
+			status.textContent = kind === "undo" ? "Undone" : "Saved in Sift";
 			clearStatus = window.setTimeout(() => {
 				status.textContent = "";
 			}, 2400);
@@ -133,7 +137,7 @@ option{background:#0b352c;color:#fff4db;font:14px "Segoe UI",sans-serif}
 		}
 	}
 	for (const [kind, label] of [
-		["worth", "Worth it"],
+		["worth", "For me"],
 		["reject", "Not for me"],
 	]) {
 		const button = document.createElement("button");
@@ -153,29 +157,13 @@ option{background:#0b352c;color:#fff4db;font:14px "Segoe UI",sans-serif}
 			text,
 		);
 		button.onclick = (e) => {
-			if (e.isTrusted) void submit(kind);
+			if (e.isTrusted)
+				void submit(
+					button.getAttribute("aria-pressed") === "true" ? "undo" : kind,
+				);
 		};
 		bar.append(button);
 	}
-	const menu = document.createElement("select");
-	menu.ariaLabel = "More Sift actions";
-	for (const [kind, label] of [
-		["", "More"],
-		["more", "More like this"],
-		["less", "Less like this"],
-		["block", "Block creator"],
-		["undo", "Undo"],
-	])
-		menu.add(new Option(label, kind));
-	menu.onchange = (e) => {
-		if (e.isTrusted && menu.value) void submit(menu.value);
-		menu.selectedIndex = 0;
-	};
-	const more = document.createElement("div");
-	more.className = "more";
-	menu.title = "More Sift actions";
-	more.append(mark("M5 12h.2M12 12h.2M19 12h.2", 20), menu);
-	bar.append(more);
 	wrap.append(bar, status);
 	root.append(css, wrap);
 	target.after(host);

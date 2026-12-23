@@ -1,4 +1,27 @@
 # Roadmap
+
+## 0.9.6 distribution
+
+Use the [Windows installation guide](INSTALLATION.md) for the unsigned Chrome and Edge package. Keep store submissions separate until each assigned ID is bound to the engine and native host, published privacy disclosures match the approved listing and the matching signed Windows installer has passed an upgrade test. Check fresh-profile onboarding with both the local catalogue and the optional refill.
+
+
+## 0.9 unsigned preview
+
+A regular channel can supply more than the most recent public feed through an optional older-upload setting. Subject novelty follows the requested percentage. Up to 50% the creator or the subject stays familiar. Creator spacing and the distance of new angles change with the slider. The maximum setting keeps strict unfamiliarity and can require a verified English audio label. Public lookup capacity and viable channels still bound inventory.
+
+Use the local reliability command in the developer guide for repeated offline checks. Review short pages, returning suggestions, duplicates within a run and latency separately. Measure live refill performance with explicit consent and report it separately from cached-only coverage. No number of simulated pages establishes preference or a week of uptime.
+
+## 0.8 unsigned preview
+
+This build distinguishes rejected watches from recurring visits, preserves verified English candidates when sampling and isolates a single public feed server error. The watch bar uses explicit neutral surfaces and a red mark. For upgrade checks, verify the version in Settings under Import & data, reload the extension and refresh a YouTube watch page.
+
+Release testing still needs sustained inventory and actual preference data. Across seven days, sample both first and later pages. Record only counts of Sift, YouTube and neither choices, with no titles or identifiers. Compute Sift wins divided by all decided pairs, and report abstentions separately. A zero denominator gives no result. Check the 60% goal separately for first and later pages. Record short pages, repeated IDs and prepared refresh times independently of this score. Synthetic test success cannot establish preference.
+
+## 0.7 unsigned preview
+
+This preview uses the YouTube-inspired palette and replaces the old zoom toggle with focus and Back. Atlas corrections, title comparisons and speculative local page preparation are available. See [the development log](PROGRESS.md) for measured coverage.
+
+Remaining release gates include publisher signing, authenticated updates, verified browser store accounts, independent preference comparisons, multi-version Windows sign-in testing and sustained online inventory under the free allowances. No store submission or automatic download is enabled. Quantify live shortfalls separately from synthetic selection throughput.
 Use the numbered acceptance criteria in [the specification](PROJECT_SPECIFICATION.md#part-xv--implementation-roadmap).
 
 ## 0.6 integrated update and acceptance criteria

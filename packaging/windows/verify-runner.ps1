@@ -22,7 +22,7 @@ function Test-SiftRegistration([bool]$installed) {
     }
 }
 function Install-SiftPreview {
-    $setup = Start-Process -FilePath 'artifacts/Sift-0.6.1-Setup.exe' -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
+    $setup = Start-Process -FilePath 'artifacts/Sift-0.9.6-Setup.exe' -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
     if ($setup.ExitCode -ne 0) {throw 'Setup failed'}
     if (-not (Test-Path "$env:SIFT_BUNDLE/Sift.exe")) {throw 'Missing launcher'}
     Test-SiftRegistration $true

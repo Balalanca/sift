@@ -1,9 +1,19 @@
 # Sift
 **Less noise. Better discoveries.**
 
-Sift is a local-first YouTube discovery experiment for Windows. It learns separate interests from a Google Takeout export and suggests a finite selection of videos. The question is whether more unfamiliar subjects and creators can surface without losing relevance.
+Sift helps you choose what to watch on YouTube. Start with familiar channels, try a new angle or explore unfamiliar subjects. Import a Google Takeout history file to build your interest map on your own PC.
 
-[Preview instructions](docs/INSTALLATION.md) · [Developer setup](docs/DEVELOPER_SETUP.md) · [Progress](docs/PROGRESS.md) · [Roadmap](docs/ROADMAP.md)
+## Install on Windows 11 x64
+
+[Download Sift for Chrome and Edge](https://github.com/Balalanca/sift/releases) · [Installation and troubleshooting](docs/INSTALLATION.md) · [Privacy](docs/PRIVACY.md)
+
+1. Choose the **Setup.exe** asset in the newest unsigned preview. Both browsers use the same installer. Check the SHA-256 against the release. Sift is unsigned and Windows may show a publisher warning. Only proceed if you trust the source.
+2. Open `chrome://extensions` or `edge://extensions`. Enable Developer mode, choose **Load unpacked** and paste `%LOCALAPPDATA%\Programs\Sift\extension`. Repeat in the second browser if desired. Pin Sift from Extensions.
+3. Open Sift, try the starter collection or import your YouTube watch history. Choose automatic refills or import a local video list. Rate videos with **For me** or **Not for me**. Chrome and Edge share your local profile on this Windows account.
+
+The Windows app is required. The installer lets the extension start it on demand. The portable ZIP needs a running Sift.exe. Updates are manual. Store installation and signed automatic updates are not available.
+
+[Developer setup](docs/DEVELOPER_SETUP.md) · [Progress](docs/PROGRESS.md) · [Roadmap](docs/ROADMAP.md)
 
 <img src="docs/discover-dev.png" alt="Discover showing two synthetic video recommendations" width="320"> <img src="docs/atlas-dev.png" alt="Interest Atlas with nested synthetic topics" width="320">
 
@@ -12,10 +22,11 @@ These development examples use synthetic data. The current Atlas shows every sup
 ## What works locally
 
 * Import JSON watch history or a supported Takeout ZIP. Repeat imports merge events.
-* Explore an Atlas of related interests and their monthly activity. Save, rate, undo or block directly from the popup. The YouTube integration uses explicit feedback only.
-* **Refresh picks** rotates local choices without consuming quota. Earlier suggestions can reappear in familiar slots with a label. **Find fresh picks** scores public video links against your history locally. Only shortlisted public IDs go to YouTube for metadata checks. These IDs can suggest interests.
-* Open Full view for a larger feed, local statistics and a zoomable Atlas. Rename a subject or restore its original label. The Windows installer supports automatic local startup on demand.
-* Exploration assigns up to 15 slots to subjects estimated to be unfamiliar. A partial selection stays short.
+* Explore an Atlas of related interests and their monthly activity. Save or rate picks in the popup and click an active positive rating to undo it. The YouTube integration uses explicit feedback only.
+* **Refresh picks** rotates local choices without spending search quota. Optional refills and English audio checks have separate limits. Earlier suggestions can reappear in familiar slots with a label. **Find fresh picks** scores public video links against your history locally. Only shortlisted public IDs go to YouTube for metadata checks. These IDs can suggest interests.
+* Open Full view for a larger feed, local statistics and an interactive Atlas. See focused picks, tune a subject, group interests or separate a subtopic. Full view also includes an optional local comparison with YouTube. The Windows installer supports automatic local startup on demand.
+* **Exploration** at 0% sticks to channels you watch. Up to 50% a pick can introduce a new angle on a familiar channel or show a familiar subject from a new creator. Above 50% both can be new. At 100%, enable English audio verification to skip videos with unknown or non-English audio labels. The summary counts the picks actually shown. Narrow mixes may run short.
+* **Include older uploads via Sift** is optional. Enable automatic refills and recurring channel checks first. The gateway checks public upload playlists for more videos from regular channels. Channel IDs and page tokens can reveal interests. At 100%, Sift skips personalized refills.
 * Browse the starter collection, import independent JSON catalogues or choose **Find more videos online** to search community submissions. It uses public links and verifies creator metadata with YouTube.
 * **Search YouTube** runs only when you submit a public topic after reviewing the [privacy policy](extension/public/privacy.html). The preview supports three new searches per installation and ten shared per Pacific day. Results appear in YouTube order and stay outside local ranking.
 * Suggest topics offline with WordNet. Review recent feedback, run a private chronological replay and export or delete the local profile. No browser history permissions. No accounts. Thumbnail requests go directly to YouTube.
@@ -37,4 +48,4 @@ flowchart LR
 
 [Chronological evaluation](docs/EVALUATION.md) on 358 eligible MovieLens profiles found no clear gain in ranking quality from adding time decay. This independent movie benchmark does not measure video satisfaction. Use the [local comparison guide](docs/COMPARISON.md) to evaluate actual discoveries without sharing history.
 
-[Windows release notes](docs/RELEASE_NOTES.md) · [Unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.6.1-preview)
+[Windows release notes](docs/RELEASE_NOTES.md) · [Unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.9.6-preview)

@@ -22,6 +22,7 @@ type State = {
 	outcomes: { kind: string; total: number }[];
 	gateway: boolean;
 	ratings: { worth?: number; reject?: number };
+	liked?: string[];
 	metrics: {
 		impressions: number;
 		distinct_picks: number;
@@ -29,6 +30,7 @@ type State = {
 		batches: number;
 	};
 	feed: Video[];
+	previous?: Video[][];
 	saved: Video[];
 	blocks: Video[];
 	interests: Topic[];
@@ -45,9 +47,18 @@ type State = {
 		exploration: number;
 		shorts: boolean;
 		thumbnails?: boolean;
+		replenish?: boolean;
+		creator_feeds?: boolean;
+		older_uploads?: boolean;
+		related_feeds?: boolean;
+		audio_check?: boolean;
 		languages: string;
 		suppress: string;
+		less_often?: string;
+		rarely?: string;
 		aliases?: Record<string, string>;
+		weights?: Record<string, number>;
+		moves?: Record<string, string>;
 	};
 	languages: Record<string, number>;
 	version: string;
@@ -62,6 +73,9 @@ type State = {
 	remaining: number;
 	cooldown?: number;
 	catalogue: number;
+	supply?: string;
+	has_inventory?: boolean;
+	linked_channels?: number;
 	sample: number;
 	total: number;
 };
@@ -105,15 +119,20 @@ function button(text: string, click: () => void, style = "") {
 async function run(task: () => Promise<string>, undo?: () => void) {
 	if (busy) return;
 	busy = true;
-	notice.textContent = "Working…";
+	const starting = !state;
+	if (starting) {
+		document.body.classList.add("starting");
+		connection.textContent = "";
+	}
+	notice.textContent = starting ? "" : "Working…";
 	main.inert = true;
 	try {
 		const result = await task();
 		state = await call("state");
 		retryAt = Date.now() + (state.cooldown ?? 0) * 1000;
-		connection.textContent = "●  Local engine";
+		connection.textContent = "●  Ready";
 		notice.textContent = result;
-		if (undo && result === "Updated locally")
+		if (undo && result !== "Already applied or superseded")
 			notice.append(button("Undo", undo));
 		render();
 	} catch (error) {
@@ -121,8 +140,27 @@ async function run(task: () => Promise<string>, undo?: () => void) {
 			connection.textContent = "○  Offline";
 			notice.textContent = "Start the Sift local engine to reconnect.";
 			notice.append(button("Retry", init));
-		} else notice.textContent = String(error);
+			if (starting) {
+				const help = element("section");
+				help.append(
+					element("h2", "Connect Sift on Windows"),
+					element(
+						"p",
+						"Install the matching Windows app or start Sift.exe from your portable folder. Then select Retry.",
+					),
+					link(
+						"Installation and troubleshooting ↗",
+						"https://github.com/Balalanca/sift/blob/main/docs/INSTALLATION.md",
+					),
+				);
+				main.replaceChildren(help);
+			}
+		} else {
+			notice.textContent = String(error);
+			if (starting) notice.append(button("Retry", init));
+		}
 	} finally {
+		document.body.classList.remove("starting");
 		busy = false;
 		main.inert = false;
 	}
@@ -139,7 +177,17 @@ function action(v: Video, kind: string, expected?: string) {
 				kind,
 			});
 			if (result?.changed === false) return "Already applied or superseded";
-			return kind === "undo" ? "Undone" : "Updated locally";
+			const messages: Record<string, string> = {
+				undo: "Undone",
+				worth: "Rated For me",
+				reject: "Hidden",
+				save: "Saved to Watchlist",
+				remove: "Removed from Watchlist",
+				block: "Channel blocked",
+				unblock: "Channel unblocked",
+				watched: "Marked as watched",
+			};
+			return messages[kind] ?? "Feedback saved";
 		},
 		kind === "undo" || kind === "unblock"
 			? undefined
@@ -210,7 +258,22 @@ function evidence(v: Video) {
 function why(v: Video) {
 	if (v.source === "starter") return "Starter collection";
 	if (!v.reason) return "Saved for later";
-	if (v.reason.startsWith("Explore")) return v.reason;
+	if (v.reason.startsWith("From a channel you watch often"))
+		return "Channel you watch often";
+	if (v.reason.startsWith("Repeated interest · "))
+		return v.reason.slice("Repeated interest · ".length).replace(" • ", " · ");
+	if (v.reason.startsWith("Explore a new subject"))
+		return v.reason
+			.replace("Explore a new subject", "New topic")
+			.replace(" • ", " · ");
+	if (
+		/^(Explore|From a channel|Repeated interest|Close to a video)/.test(
+			v.reason,
+		)
+	)
+		return v.reason;
+	if (v.reason.startsWith("Adjacent to "))
+		return v.reason.replace(" • ", " · ");
 	if (v.reason.startsWith("Related to your feedback")) return v.reason;
 	const matched = evidence(v);
 	const creator = v.reason.split(" • ")[1];
@@ -235,15 +298,20 @@ function card(v: Video) {
 	img.loading = "lazy";
 	img.referrerPolicy = "no-referrer";
 	const label = element("div", v.title);
+	const seconds = v.seconds ?? 0;
+	const clock = [Math.floor(seconds / 60) % 60, seconds % 60].map((n) =>
+		String(n).padStart(2, "0"),
+	);
+	const duration =
+		seconds >= 3600
+			? [Math.floor(seconds / 3600), ...clock].join(":")
+			: [Number(clock[0]), clock[1]].join(":");
 	label.append(
 		element(
 			"small",
 			v.creator +
-				(v.seconds
-					? " · " +
-						Math.floor(v.seconds / 60) +
-						":" +
-						String(v.seconds % 60).padStart(2, "0")
+				(seconds && state.settings.thumbnails === false
+					? " · " + duration
 					: ""),
 		),
 	);
@@ -257,35 +325,46 @@ function card(v: Video) {
 		img.onerror = () => img.remove();
 		img.src = `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`;
 		cover.append(img);
+		if (seconds) cover.append(element("span", duration, "duration"));
 		a.append(cover);
 	} else a.classList.add("text-only");
 	a.append(label);
 	const row = element("div", "", "row");
 	const saved = state.saved.some((s) => s.id === v.id);
-	const menu = element("select");
-	menu.ariaLabel = "Other feedback";
-	for (const [key, name] of [
-		["", "More"],
-		["more", "More like this"],
-		["less", "Less like this"],
-		["watched", "Watched"],
-		["block", "Block creator"],
-		["undo", "Undo"],
-	])
-		menu.add(new Option(name, key));
-
-	menu.onchange = () => {
-		if (menu.value) action(v, menu.value);
-		menu.selectedIndex = 0;
-	};
+	const liked = state.liked?.includes(v.id) ?? false;
+	const like = button(
+		"For me",
+		() => (liked ? action(v, "undo", "worth") : action(v, "worth")),
+		"primary",
+	);
+	like.ariaPressed = String(liked);
+	if (liked) {
+		like.title = "Undo For me";
+	}
 	row.append(
-		button("Worth it", () => action(v, "worth"), "primary"),
+		like,
 		button("Not for me", () => action(v, "reject")),
 		button(saved ? "Remove" : "Save", () =>
 			action(v, saved ? "remove" : "save"),
 		),
-		menu,
 	);
+	row.classList.add("actions");
+	const icons = [
+		"M7 10v11H3V10z M7 10l5-8q3 0 2 4l-1 3h6q3 0 2 4l-2 6q-.5 2-3 2H7",
+		"M7 14V3H3v11z M7 14l5 8q3 0 2-4l-1-3h6q3 0 2-4l-2-6q-.5-2-3-2H7",
+		saved ? "M4 12l5 5L20 6" : "M5 4Q5 3 6 3H18Q19 3 19 4V21L12 16 5 21Z",
+	];
+	row.querySelectorAll("button").forEach((control, i) => {
+		const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		control.classList.add("choice");
+		icon.classList.add("icon");
+		icon.setAttribute("viewBox", "0 0 24 24");
+		icon.setAttribute("aria-hidden", "true");
+		const line = document.createElementNS(icon.namespaceURI, "path");
+		line.setAttribute("d", icons[i]);
+		icon.append(line);
+		control.prepend(icon);
+	});
 	item.append(
 		a,
 		element("p", (v.returning_pick ? "Shown earlier · " : "") + why(v)),
@@ -320,8 +399,37 @@ function slider(defer = false, target = main) {
 	const mix = element("small", "", "mix");
 	const explain = () => {
 		const n = Math.round((Number(input.value) * 15) / 100);
-		mix.textContent =
-			n + " unexplored · " + (15 - n) + " familiar picks on refresh";
+		const pct = Number(input.value);
+		const visible = (earlier && state.previous?.[earlier - 1]) || state.feed;
+		const actual =
+			pct === state.settings.exploration &&
+			visible.length &&
+			visible.every((v) => v.reason);
+		if (pct === 0) mix.textContent = "Only channels you watch";
+		else if (pct < 100 && actual) {
+			const angles = visible.filter((v) =>
+				v.reason?.startsWith("Explore"),
+			).length;
+			const channels = visible.filter((v) =>
+				v.reason?.includes("New creator"),
+			).length;
+			mix.textContent =
+				angles +
+				" new " +
+				(angles === 1 ? "angle" : "angles") +
+				" · " +
+				channels +
+				" new " +
+				(channels === 1 ? "channel" : "channels");
+		} else if (pct <= 50)
+			mix.textContent = n
+				? n + " new " + (n === 1 ? "angle" : "angles") + " on familiar channels"
+				: "Familiar topics · Mostly known channels";
+		else if (pct === 100)
+			mix.textContent = state.settings.audio_check
+				? "Surprise me · English audio"
+				: "Surprise me";
+		else mix.textContent = `${n} unexplored · ${15 - n} familiar topics`;
 		input.setAttribute("aria-valuetext", input.value + "%, " + mix.textContent);
 	};
 	explain();
@@ -332,10 +440,20 @@ function slider(defer = false, target = main) {
 	if (!defer)
 		input.onchange = () =>
 			run(async () => {
+				resetFeed();
 				await call("settings", {
 					...state.settings,
 					exploration: Number(input.value),
 				});
+				if (state.stats.events && state.sample) {
+					notice.textContent = "Updating your mix…";
+					const batch = await call<{ added: number; returning?: number }>(
+						"refresh",
+					);
+					if (!batch.added && !batch.returning)
+						return "No matches for this mix yet.";
+					return "Updated for " + input.value + "% exploration.";
+				}
 				return "Applies to your next refresh.";
 			});
 	const scale = element("div", "", "scale");
@@ -393,13 +511,10 @@ function importer() {
 		link,
 		element(
 			"p",
-			"Deselect all, then select YouTube and YouTube Music. Choose history only and set its format to JSON. Import the ZIP or watch-history.json here.",
+			"Deselect all, choose YouTube and YouTube Music, then select only history in JSON format. Import the ZIP or watch-history.json.",
 		),
 		file,
-		element(
-			"small",
-			"Keep this window open during import. Reimports skip duplicates.",
-		),
+		element("small", "Keep Sift open during import."),
 	);
 	if (location.protocol === "chrome-extension:" && !location.search) {
 		const tab = element("a", "Open import in a separate tab ↗");
@@ -689,110 +804,209 @@ function discovery() {
 		};
 	}
 }
+function compareTitles() {
+	const box = element("details", "", "compare");
+	const summary = element("summary", "Compare with YouTube");
+	const body = element("section");
+	const input = element("textarea");
+	input.rows = 5;
+	input.maxLength = 8000;
+	input.spellcheck = false;
+	input.autocomplete = "off";
+	input.placeholder = "One YouTube Home title per line";
+	input.ariaLabel = "YouTube Home titles";
+	const status = element("p");
+	status.role = "status";
+	const start = button(
+		"Start comparison",
+		() => {
+			const ours = state.feed.map((v) => v.title);
+			const key = (t: string) =>
+				t.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+			const seen = new Set(ours.map(key));
+			const theirs: string[] = [];
+			for (const line of input.value.split(/\r?\n/)) {
+				const id = key(line);
+				if (!id || seen.has(id)) continue;
+				seen.add(id);
+				theirs.push(line.trim());
+				if (theirs.length === ours.length) break;
+			}
+			if (!theirs.length) {
+				status.textContent = "Add at least one different title.";
+				return;
+			}
+			input.value = "";
+			let wins = 0,
+				skips = 0,
+				i = 0;
+			function round() {
+				if (i === theirs.length) {
+					body.replaceChildren(
+						element("h2", "Your choices"),
+						element(
+							"p",
+							`Sift ${wins} · YouTube ${i - wins - skips} · Neither ${skips}`,
+						),
+						element(
+							"p",
+							i === skips
+								? "No preference recorded."
+								: "Sift won " +
+										Math.round((wins * 100) / (i - skips)) +
+										"% of " +
+										(i - skips) +
+										" decided pairs.",
+						),
+						button("Start over", reset),
+					);
+					return;
+				}
+				const left = Math.random() < 0.5;
+				const pick = (oursWon: boolean) => {
+					if (oursWon) wins++;
+					i++;
+					round();
+				};
+				body.replaceChildren(
+					element("h2", `Which would you watch? ${i + 1} / ${theirs.length}`),
+					button(left ? ours[i] : theirs[i], () => pick(left)),
+					button(left ? theirs[i] : ours[i], () => pick(!left)),
+					button("Neither", () => {
+						skips++;
+						pick(false);
+					}),
+					button("Cancel", reset),
+				);
+			}
+			round();
+		},
+		"primary",
+	);
+	function reset() {
+		input.value = "";
+		status.textContent = "";
+		body.replaceChildren(
+			element(
+				"p",
+				"Paste titles from YouTube Home. Your choices stay in this tab and won’t train Sift.",
+			),
+			input,
+			start,
+			status,
+		);
+	}
+	reset();
+	box.append(summary, body);
+	return box;
+}
 function settings() {
-	main.append(
-		element("h1", "Settings"),
-		element(
-			"p",
-			state.stats.events +
-				" views · " +
-				state.stats.videos +
-				" videos · " +
-				state.stats.creators +
-				" creators",
-		),
+	const s = state.settings;
+	const preferences = element("section", "", "preferences");
+	const control = (name: string, checked = false) => {
+		const input = element("input");
+		input.type = "checkbox";
+		input.checked = checked;
+		const label = element("label", name, "toggle");
+		label.append(input);
+		preferences.append(label);
+		return input;
+	};
+	main.append(element("h1", "Settings"), preferences);
+	const thumbnails = control(
+		"Load thumbnails from YouTube",
+		s.thumbnails !== false,
+	);
+	const shorts = control("Include short videos", s.shorts);
+	const refill = control("Automatic refills", s.replenish);
+	const related = control(
+		"Find new channels for my interests",
+		s.related_feeds,
+	);
+	const channels = control("Check channels I watch regularly", s.creator_feeds);
+	const older = control("Include older uploads via Sift", s.older_uploads);
+	older.disabled = !refill.checked || !channels.checked;
+	channels.onchange = () => {
+		older.disabled = !channels.checked;
+		if (!channels.checked) older.checked = false;
+	};
+	channels.disabled = related.disabled = !refill.checked;
+	refill.onchange = () => {
+		related.disabled = channels.disabled = !refill.checked;
+		older.disabled = !refill.checked || !channels.checked;
+		if (!refill.checked)
+			older.checked = related.checked = channels.checked = false;
+	};
+	const audio = control("Verify English audio at 100%", s.audio_check);
+	preferences.append(
 		element(
 			"small",
-			`Model ${state.version || "not built"} · English titles only`,
+			"Refills send channel IDs to YouTube. Older uploads and audio checks send public IDs via Sift. These can reveal interests.",
+			"consent-note",
 		),
 	);
-	const stats = state.stats;
-	if (state.training && state.built) {
-		const model = element("details");
-		model.append(
-			element("summary", "Model details"),
-			element(
-				"p",
-				`Built ${state.built.slice(0, 10)} UTC · ${state.training.import_id ? `Import ${state.training.import_id}` : "No import"} · ${state.training.catalogue_size} catalogue entries at build time`,
-			),
-			element(
-				"p",
-				`Encoder ${state.training.encoder.slice(0, 12)} · Similarity threshold ${state.training.cluster_threshold} · Up to ${state.training.max_titles.toLocaleString()} history titles`,
-			),
-			element(
-				"small",
-				"Ratings guide ranking. Rebuild to update topic recency from your import.",
-			),
-		);
-		main.append(model);
+	const filters = element("details");
+	const suppress = element("input");
+	suppress.type = "text";
+	suppress.value = s.suppress;
+	suppress.ariaLabel = "Hidden words";
+	suppress.placeholder = "Words or phrases, separated by commas";
+	filters.append(element("summary", "Feed filters"));
+	const hidden = element("label", "Hidden words");
+	hidden.append(suppress);
+	filters.append(hidden);
+	function frequency(label: string, value = "") {
+		const row = element("label", label);
+		const input = element("input");
+		input.type = "text";
+		input.maxLength = 250;
+		input.value = value;
+		input.placeholder = "Topics or channels, separated by commas";
+		row.append(input);
+		filters.append(row);
+		return input;
 	}
-	if (stats.first)
-		main.append(
-			element(
-				"p",
-				`${stats.first.slice(0, 10)} – ${stats.last?.slice(0, 10)} · ${stats.repeated} repeated videos · Top creator ${Math.round(stats.top_creator_share * 100)}% of views`,
-			),
-		);
-	const reports = element("section", "", "report");
-	const output = element("p");
-	output.setAttribute("role", "status");
-	const percent = (x: number) => `${Math.round(x * 1000) / 10}%`;
-	const replay = button("Run local replay", async () => {
-		replay.disabled = true;
-		output.textContent = "Comparing earlier views with later discoveries…";
-		try {
-			const r = await call<{
-				message?: string;
-				matched: number;
-				held: number;
-				size: number;
-				cut: string;
-				expected: number;
-				single: number;
-				multiple: number;
-			}>("evaluate");
-			output.textContent =
-				(r.held
-					? `Since ${r.cut}, ${r.matched} of ${r.held} new views matched the ${r.size} candidates tested. `
-					: "") +
-				(r.message ||
-					`Recall at 15 among matches · Random ${percent(r.expected)} · Single interest ${percent(r.single)} · Multiple interests ${percent(r.multiple)}`);
-		} catch (e) {
-			output.textContent = String(e);
-		} finally {
-			replay.disabled = false;
-		}
-	});
-	const rated = (kind: string) =>
-		state.outcomes?.find((x) => x.kind === kind)?.total || 0;
-	reports.append(
-		element("h2", "Discovery outcomes"),
-		element(
-			"p",
-			`${rated("worth")} worth watching · ${rated("reject")} rejected after recommendation`,
+	const less = frequency("Show less often", s.less_often);
+	const rare = frequency("Show rarely", s.rarely);
+	preferences.append(
+		filters,
+		button(
+			"Save preferences",
+			() =>
+				run(async () => {
+					await call("settings", {
+						...s,
+						shorts: shorts.checked,
+						thumbnails: thumbnails.checked,
+						replenish: refill.checked,
+						creator_feeds: refill.checked && channels.checked,
+						older_uploads: refill.checked && channels.checked && older.checked,
+						related_feeds: refill.checked && related.checked,
+						audio_check: audio.checked,
+						languages: "en",
+						suppress: suppress.value,
+						less_often: less.value.trim(),
+						rarely: rare.value.trim(),
+					});
+					if (
+						audio.checked &&
+						!s.audio_check &&
+						s.exploration === 100 &&
+						state.sample
+					)
+						await call("refresh");
+					return "Preferences saved";
+				}),
+			"primary",
 		),
-		element(
-			"small",
-			"Replay uses the first 80% of your history and today’s catalogue. A view is only a weak signal of interest.",
-		),
-		replay,
-		output,
 	);
-	main.append(reports);
-	if (state.last_actions?.length) {
-		const history = element("details");
-		history.append(element("summary", "Recent feedback"));
-		for (const v of state.last_actions) {
-			const entry = element(
-				"p",
-				`${v.created.slice(0, 10)} · ${v.kind} · ${v.title} `,
-			);
-			entry.append(button("Undo", () => action(v, "undo", v.kind)));
-			history.append(entry);
-		}
-		main.append(history);
-	}
+	const data = element("details", "", "private-tools");
+	data.open = location.search === "?import";
+	data.append(element("summary", "Import & data"));
+	main.append(data);
 	importer();
+	const imported = main.lastElementChild;
+	if (imported && imported !== data) data.append(imported);
 	const catalogue = element("section");
 	const upload = element("input");
 	upload.type = "file";
@@ -819,108 +1033,13 @@ function settings() {
 		});
 	};
 	catalogue.append(
-		element("h2", "Expand your catalogue"),
-		element(
-			"p",
-			"Choose a JSON list of independently described videos with id, title and creator.",
-		),
+		element("h2", "Import video list"),
+		element("p", "JSON with id, title and creator."),
 		upload,
 	);
-	main.append(
-		catalogue,
-		element(
-			"p",
-			`${state.sample} of ${state.total} distinct English history titles modelled · ${state.catalogue} catalogue entries`,
-		),
-	);
-	const preferences = element("section", "", "preferences");
-	reports.before(preferences);
-	preferences.append(element("h2", "Discovery preferences"));
-	const intensity = slider(true, preferences);
-	const s = state.settings;
-	const shorts = element("input");
-	shorts.type = "checkbox";
-	shorts.checked = s.shorts;
-	const check = element("label");
-	check.append(shorts, " Include short videos");
-	const thumbnails = element("input");
-	thumbnails.type = "checkbox";
-	thumbnails.checked = s.thumbnails !== false;
-	const pictures = element("label");
-	pictures.append(thumbnails, " Load thumbnails from YouTube");
-	preferences.append(
-		check,
-		pictures,
-		element(
-			"small",
-			"Turn off thumbnails to browse local picks without contacting YouTube.",
-		),
-	);
-	function field(name: string, value: string) {
-		const label = element("label", name);
-		const input = element("input");
-		input.type = "text";
-		input.value = value;
-		label.append(input);
-		preferences.append(label);
-		return input;
-	}
-	preferences.append(
-		element(
-			"small",
-			"Only English titles are used for learning and recommendations. Your full import stays on this device.",
-		),
-	);
-	const suppress = field("Hide title phrases, separated by commas", s.suppress);
-	preferences.append(
-		button(
-			"Save preferences",
-			() =>
-				run(async () => {
-					await call("settings", {
-						...s,
-						shorts: shorts.checked,
-						thumbnails: thumbnails.checked,
-						exploration: Number(intensity.value),
-						languages: "en",
-						suppress: suppress.value,
-					});
-					return "Preferences saved";
-				}),
-			"primary",
-		),
-	);
-	for (const v of state.blocks)
-		main.append(button(`Unblock ${v.creator}`, () => action(v, "unblock")));
-	const controls = element("section", "", "data-controls");
-	if (state.metrics) {
-		const m = state.metrics;
-		const report = element("section");
-		report.append(
-			element("h2", "Discovery so far"),
-			element(
-				"p",
-				`${m.distinct_picks} different picks · ${m.creators} creators · ${m.batches} batches`,
-			),
-			element(
-				"p",
-				`${state.ratings.worth ?? 0} worth it · ${state.ratings.reject ?? 0} not for me · ${m.impressions - m.distinct_picks} repeat picks`,
-			),
-		);
-		main.append(report);
-	}
+	data.append(catalogue);
+	const controls = element("div", "", "data-controls");
 	controls.append(
-		element("h2", "Local data"),
-		element(
-			"p",
-			`Sift ${state.engine_version ?? "preview"} · Community search available on request. YouTube Data API gateway ${state.gateway ? "configured" : "disconnected"}.`,
-		),
-		button("Rebuild", () =>
-			run(async () => {
-				await call("rebuild");
-				return "Rebuilt";
-			}),
-		),
 		button("Export", () =>
 			run(async () => {
 				const a = element("a");
@@ -945,6 +1064,7 @@ function settings() {
 				)
 					void run(async () => {
 						await call("delete");
+						resetFeed();
 						page = "Discover";
 						exhausted = false;
 						savedQuery = "";
@@ -955,7 +1075,32 @@ function settings() {
 			"danger",
 		),
 	);
-	main.append(controls);
+	data.append(controls);
+	const version = installedVersion();
+	if (version)
+		data.append(
+			element(
+				"p",
+				"Sift " + version + " · Refresh YouTube tabs after reloading.",
+			),
+			reloadControl(),
+		);
+	for (const v of state.blocks)
+		main.append(button("Unblock " + v.creator, () => action(v, "unblock")));
+	if (state.last_actions?.length) {
+		const history = element("details");
+		history.append(element("summary", "Recent feedback"));
+		for (const v of state.last_actions) {
+			const entry = element(
+				"p",
+				`${v.created.slice(0, 10)} · ${v.kind} · ${v.title} `,
+			);
+			entry.append(button("Undo", () => action(v, "undo", v.kind)));
+			history.append(entry);
+		}
+		main.append(history);
+	}
+	if (full && state.feed.length) main.append(compareTitles());
 }
 function watchlist() {
 	const head = element("div", "", "row");
@@ -1043,6 +1188,13 @@ function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 	const options = element("div", "", "row refill-options");
 	const status = element("small");
 	options.append(status);
+	if (state.settings.replenish)
+		options.append(
+			element(
+				"small",
+				`Reserve · ${state.supply ?? "Ready"} · ${state.catalogue.toLocaleString()} indexed`,
+			),
+		);
 	main.append(row, options);
 	if (!state.remaining) {
 		const reset = new Date();
@@ -1051,7 +1203,9 @@ function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 			hour: "numeric",
 			minute: "2-digit",
 		});
-		status.textContent = `Local rotation available. Online refills resume at ${when}.`;
+		status.textContent = state.settings.replenish
+			? `Automatic refills on · Extra community lookups resume at ${when}.`
+			: `Local rotation available. Online refills resume at ${when}.`;
 		const update = () => {
 			if (!row.isConnected) return;
 			if (Date.now() >= reset.getTime()) {
@@ -1111,10 +1265,7 @@ function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 	find.className = "";
 	options.append(find);
 	main.append(
-		element(
-			"small",
-			"Finding fresh picks may send public video IDs to YouTube.",
-		),
+		element("small", "Checks public video IDs with YouTube.", "lookup-hint"),
 	);
 	function countdown() {
 		const seconds = Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
@@ -1126,8 +1277,196 @@ function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 	}
 	countdown();
 }
+function interestTools(key: string, leaf: boolean) {
+	const tools = element("section", "", "interest-tools");
+	const results = element("div", "", "picks");
+	const browse = button(
+		"See picks",
+		async () => {
+			if (results.childElementCount) {
+				results.replaceChildren();
+				browse.textContent = "See picks";
+				return;
+			}
+			browse.disabled = true;
+			try {
+				const { feed } = await call<{ feed: Video[] }>("focus", { key });
+				results.append(
+					...(feed.length
+						? feed.map(card)
+						: [element("p", "No other local picks for this interest yet.")]),
+				);
+				browse.textContent = "Close picks";
+			} catch {
+				results.textContent = "Couldn’t load picks. Try again.";
+			} finally {
+				browse.disabled = false;
+			}
+		},
+		"primary",
+	);
+	const { weights = {}, moves = {} } = state.settings;
+	const change = element("select");
+	change.ariaLabel = "Adjust interest";
+	change.add(
+		new Option(
+			weights[key] === 1
+				? "More often"
+				: weights[key] === -1
+					? "Less often"
+					: "Adjust interest",
+			"",
+		),
+	);
+	for (const [value, label] of [
+		["more", "Show more"],
+		["less", "Show less"],
+		["normal", "Default frequency"],
+		["hide", "Hide interest"],
+	])
+		change.add(new Option(label, value));
+	if (moves[key]) change.add(new Option("Restore grouping", "undo"));
+	else if (leaf) change.add(new Option("Separate bubble", "top"));
+	else if (!Object.values(moves).includes(key))
+		for (const t of state.interests) {
+			const name = t.key ?? t.label;
+			if (name !== key && !name.includes("/") && !moves[name])
+				change.add(
+					new Option(
+						"Group with " + (state.settings.aliases?.[name] ?? t.label),
+						"merge:" + name,
+					),
+				);
+		}
+	change.onchange = () => {
+		const value = change.value;
+		if (!value) return;
+		const next = { ...weights };
+		const layout = { ...moves };
+		if (value === "undo") delete layout[key];
+		else if (value === "top") layout[key] = "top";
+		else if (value.startsWith("merge:")) layout[key] = value.slice(6);
+		else if (value === "normal") delete next[key];
+		else next[key] = value === "more" ? 1 : value === "less" ? -1 : -2;
+		void run(async () => {
+			await call("settings", {
+				...state.settings,
+				weights: next,
+				moves: layout,
+			});
+			return "Interest updated.";
+		});
+	};
+	tools.append(browse, change, results);
+	return tools;
+}
+function installedVersion() {
+	return typeof chrome === "undefined"
+		? undefined
+		: chrome.runtime?.getManifest?.().version;
+}
+function reloadControl() {
+	return button("Reload Sift", () => chrome.runtime.reload());
+}
+function firstFeed() {
+	const panel = element("section", "", "preferences");
+	panel.append(element("h2", "Build your first feed"));
+	if (state.settings.replenish) {
+		panel.append(
+			element(
+				"p",
+				state.supply === "Updating"
+					? "Adding videos in the background. Refresh picks in a moment."
+					: "No videos added yet. Check your connection or import a catalogue in Settings.",
+			),
+		);
+	} else {
+		const include = element("input");
+		include.type = "checkbox";
+		const label = element(
+			"label",
+			"Include channels I watch regularly",
+			"toggle",
+		);
+		label.append(include);
+		panel.append(
+			element(
+				"p",
+				"Automatic refills download a public index and check YouTube feeds. Channel IDs can reveal interests. Your history stays on this device.",
+			),
+			label,
+			button(
+				"Enable automatic refills",
+				() =>
+					run(async () => {
+						const latest = await call<State>("state");
+						if (
+							!latest.stats.events ||
+							latest.settings.replenish ||
+							latest.has_inventory
+						)
+							return "Feed setup changed. Check your current picks.";
+						await call("settings", {
+							...latest.settings,
+							replenish: true,
+							creator_feeds: include.checked,
+						});
+						notice.textContent = "Building your feed…";
+						for (let attempt = 0; attempt < 30; attempt++) {
+							await new Promise((resolve) => setTimeout(resolve, 1000));
+							const next = await call<State>("state");
+							if (
+								!next.settings.replenish ||
+								next.metrics.batches !== latest.metrics.batches ||
+								next.settings.exploration !== latest.settings.exploration
+							)
+								return "";
+							if (next.has_inventory) {
+								const batch = await call<{ added: number; returning?: number }>(
+									"refresh",
+								);
+								if (batch.added || batch.returning)
+									return "Your feed is ready.";
+								return "Still looking for matches. Refresh again as more videos arrive.";
+							}
+							if (next.supply === "Offline or paused")
+								return "Refills paused. Try again later.";
+						}
+						return "Refills enabled. Refresh picks when more videos arrive.";
+					}),
+				"primary",
+			),
+		);
+	}
+	panel.append(
+		button("Import a local catalogue", () => {
+			page = "Settings";
+			render();
+			main.querySelector("details.private-tools")?.setAttribute("open", "");
+			main
+				.querySelector<HTMLElement>(
+					'[aria-label="Independent video catalogue"]',
+				)
+				?.focus();
+		}),
+	);
+	main.append(panel);
+}
 function render() {
 	main.replaceChildren();
+	const version = installedVersion();
+	if (version && state.engine_version && version !== state.engine_version) {
+		const warning = element("section");
+		warning.role = "status";
+		warning.append(
+			element(
+				"p",
+				"Sift versions differ. Reload Sift, then refresh open YouTube tabs.",
+			),
+			reloadControl(),
+		);
+		main.append(warning);
+	}
 	expand.href = "popup.html?studio#" + page;
 	if (full) {
 		document.title = page + " · Sift";
@@ -1137,42 +1476,57 @@ function render() {
 	for (const b of tabs) b.ariaCurrent = String(b.textContent === page);
 	if (page === "Settings") return settings();
 	if (page === "Atlas") {
-		const heading = element("div", "", "row");
-		heading.append(
-			element("h1", "Interest Atlas"),
-			button("Reload", () =>
+		const reload = button(
+			"Reload",
+			() =>
 				run(async () => {
 					await call("rebuild");
-					return "Map rebuilt from local history.";
+					return "Atlas updated.";
 				}),
-			),
+			"atlas-reload",
 		);
+		reload.title = "Reload Atlas";
 		const aliases = state.settings.aliases ?? {};
 		main.append(
-			heading,
-			atlas(state.interests, aliases, (key, name) =>
-				run(async () => {
-					const next = { ...aliases };
-					if (name) next[key] = name;
-					else delete next[key];
-					await call("settings", { ...state.settings, aliases: next });
-					return "Atlas label updated locally.";
-				}),
+			atlas(
+				state.interests,
+				aliases,
+				(key, name) =>
+					run(async () => {
+						const next = { ...aliases };
+						if (name) next[key] = name;
+						else delete next[key];
+						await call("settings", { ...state.settings, aliases: next });
+						return "Atlas label updated locally.";
+					}),
+				reload,
+				interestTools,
 			),
 		);
-		if (full)
-			main.append(
-				element(
-					"p",
-					state.stats.videos.toLocaleString() +
-						" videos · " +
-						state.stats.creators.toLocaleString() +
-						" creators · " +
-						state.stats.events.toLocaleString() +
-						" recorded views",
-					"insights",
-				),
-			);
+		const custom = Object.keys({
+			...state.settings.weights,
+			...state.settings.moves,
+		});
+		if (custom.length) {
+			const restore = element("select");
+			restore.ariaLabel = "Restore interest";
+			restore.add(new Option("Restore an interest…", ""));
+			for (const key of custom)
+				restore.add(new Option(aliases[key] ?? key, key));
+			restore.onchange = () => {
+				const key = restore.value;
+				if (!key) return;
+				void run(async () => {
+					const weights = { ...state.settings.weights },
+						moves = { ...state.settings.moves };
+					delete weights[key];
+					delete moves[key];
+					await call("settings", { ...state.settings, weights, moves });
+					return "Interest restored.";
+				});
+			};
+			main.append(restore);
+		}
 		return;
 	}
 	if (page === "Watchlist") return watchlist();
@@ -1188,7 +1542,33 @@ function render() {
 		"Refresh",
 		() =>
 			run(async () => {
-				const r = await call<{ added: number; returning?: number }>("refresh");
+				resetFeed();
+				notice.textContent =
+					state.settings.audio_check && state.settings.exploration === 100
+						? "Checking English audio…"
+						: "Finding picks…";
+				type Batch = { added: number; returning?: number };
+				let r = await call<Batch>("refresh");
+				// Only retry a confirmed empty selection. A short batch already
+				// created impressions and must remain visible to the user.
+				if (!r.added && !r.returning && state.settings.replenish) {
+					notice.textContent = "Checking for new arrivals…";
+					for (let i = 0; i < 12; i++) {
+						await new Promise((resolve) => setTimeout(resolve, 1000));
+						const latest = await call<State>("state");
+						if (
+							!latest.settings.replenish ||
+							latest.settings.exploration !== state.settings.exploration ||
+							latest.metrics?.batches !== state.metrics?.batches
+						)
+							break;
+						if (latest.catalogue > state.catalogue) {
+							r = await call<Batch>("refresh");
+							break;
+						}
+						if (latest.supply !== "Updating") break;
+					}
+				}
 				const returning = r.returning ?? 0;
 				exhausted = !r.added && !returning;
 				if (returning)
@@ -1197,6 +1577,11 @@ function render() {
 						: `${returning} earlier ${returning === 1 ? "pick" : "picks"} · No unseen matches left locally.`;
 				if (r.added)
 					return `${r.added} ${r.added === 1 ? "discovery" : "discoveries"}`;
+				if (state.settings.replenish)
+					return state.settings.audio_check &&
+						state.settings.exploration === 100
+						? "No more verified English picks yet."
+						: "No new matches yet.";
 				if (!state.stats.events)
 					return "No more unseen examples. Recent picks rest for 30 days.";
 				return (
@@ -1212,10 +1597,7 @@ function render() {
 		const hero = element("div", "", "hero");
 		hero.append(
 			element("h1", "Less noise. Better discoveries."),
-			element(
-				"p",
-				"Build your interest map from YouTube history. Your history and ratings stay on this computer.",
-			),
+			element("p", "Import your YouTube history to personalise Sift."),
 			button("Try the starter collection", () => refresh.click(), "primary"),
 		);
 		main.append(hero);
@@ -1225,37 +1607,39 @@ function render() {
 	}
 	const row = element("div", "", "row");
 	const personal = state.stats.events > 0 && state.sample > 0;
-	const starter = personal && state.feed.every((v) => v.source === "starter");
-	row.append(element("h1", personal ? "For you" : "Your selection"));
+	const starter =
+		personal &&
+		state.feed.length > 0 &&
+		state.feed.every((v) => v.source === "starter");
+	row.append(
+		element(
+			"h1",
+			personal
+				? state.settings.exploration === 0
+					? "Home"
+					: state.settings.exploration === 100
+						? "Explore"
+						: "For you"
+				: "Your selection",
+		),
+	);
 	if (personal) personalRefresh(row, refresh);
 	else {
 		row.append(refresh);
 		main.append(row);
 	}
 	slider();
-	if (personal && (!starter || !state.feed.length) && state.feed.length < 15)
+	if (personal && state.has_inventory === false) firstFeed();
+	else if (personal && !state.feed.length)
 		main.append(
 			element(
 				"small",
-				state.feed.length +
-					" of 15 picks available. Short selections stay separate from earlier picks.",
+				state.settings.audio_check && state.settings.exploration === 100
+					? "Refresh for verified English picks."
+					: "No matches yet. Try another mix.",
 				"shortfall",
 			),
 		);
-	if (full && state.metrics)
-		main.append(
-			element(
-				"p",
-				state.metrics.distinct_picks +
-					" distinct picks · " +
-					state.metrics.creators +
-					" creators · " +
-					state.metrics.batches +
-					" selections",
-				"insights",
-			),
-		);
-
 	if (!personal && (exhausted || !state.feed.length)) {
 		const help = element("section", "", "refill");
 		help.append(
@@ -1272,6 +1656,7 @@ function render() {
 			button("Catalogue and filters", () => {
 				page = "Settings";
 				render();
+				main.querySelector("details.private-tools")?.setAttribute("open", "");
 				document
 					.querySelector<HTMLElement>(
 						'[aria-label="Independent video catalogue"]',
@@ -1292,51 +1677,141 @@ function render() {
 		return;
 	}
 
-	if (full && personal) {
-		const overview = element("section", "", "overview");
-		const selection = element("div", "", "selection");
-		const controls = element("div", "", "controls");
-		const selectors = [".scale", ".mix", ".shortfall", ".sources"];
-		for (const node of Array.from(main.children)) {
-			if (selectors.some((s) => node.matches(s))) controls.append(node);
-			else selection.append(node);
-		}
-		const label = element("h2", "Next selection");
-		controls.prepend(label);
-		overview.append(selection, controls);
-		main.append(overview);
+	if (personal) {
+		showPicks();
+		return;
 	}
 	const grid = element("div", "", "picks");
-	main.append(
-		element(
-			"small",
-			`${state.feed.length} ${state.feed.length === 1 ? "pick" : "picks"} · Local catalogue`,
-			"count",
-		),
-		grid,
+	grid.append(...state.feed.map(card));
+	main.append(grid);
+}
+let deck: string[] = [];
+let cursor = 0;
+let earlier = 0;
+let toolsOpen = false;
+function resetFeed() {
+	deck = [];
+	cursor = 0;
+	earlier = 0;
+	toolsOpen = false;
+}
+function showPicks() {
+	const pages = [state.feed, ...(state.previous ?? [])];
+	if (earlier >= pages.length) earlier = 0;
+	const list = [...pages[earlier]].sort(
+		(a, b) =>
+			(a.returning_pick ?? 0) - (b.returning_pick ?? 0) ||
+			(b.latest ?? 1) - (a.latest ?? 1),
 	);
-	grid.append(
-		...state.feed
-			.map((v) => ({
-				v,
-				priority: v.reason?.startsWith("Related to your feedback")
-					? 2
-					: v.source === "community" && evidence(v).length
-						? 1
-						: 0,
-			}))
-			.sort(
-				(a, b) =>
-					(a.v.returning_pick ?? 0) - (b.v.returning_pick ?? 0) ||
-					(b.v.latest ?? 1) - (a.v.latest ?? 1) ||
-					b.priority - a.priority,
-			)
-			.map(({ v }) => card(v)),
+	const byId = new Map(list.map((v) => [v.id, v]));
+	deck = deck.filter((id) => byId.has(id));
+	cursor = Math.min(cursor, Math.max(0, deck.length - 1));
+	const toolbar = element("div", "", "playbar");
+	const redraw = () => {
+		notice.replaceChildren();
+		render();
+	};
+	const draw = button(
+		deck.length ? "All picks" : "Pick for me",
+		() => {
+			if (deck.length) {
+				deck = [];
+				redraw();
+				return;
+			}
+			deck = list.map((v) => v.id);
+			for (let i = deck.length - 1; i > 0; i--) {
+				const j = Math.floor(Math.random() * (i + 1));
+				[deck[i], deck[j]] = [deck[j], deck[i]];
+			}
+			cursor = 0;
+			redraw();
+			main
+				.querySelector<HTMLButtonElement>(".next-pick")
+				?.focus({ preventScroll: true });
+		},
+		"pick-one",
 	);
+	draw.disabled = !list.length;
+	toolbar.append(draw);
+	if (pages.length > 1) {
+		const older = element("select");
+		older.ariaLabel = "Previous selections";
+		pages.forEach((_, i) => {
+			older.add(new Option(i ? "Earlier · " + i : "Latest", String(i)));
+		});
+		older.value = String(earlier);
+		older.onchange = () => {
+			earlier = Number(older.value);
+			deck = [];
+			redraw();
+		};
+		toolbar.append(older);
+	}
+	const panel = element("section", "", "sources-panel");
+	for (const n of main.querySelectorAll(
+		".sources,.refill-options,.lookup-hint",
+	))
+		panel.append(n);
+	const toggle = button(
+		"Search",
+		() => {
+			toolsOpen = !toolsOpen;
+			toggle.ariaExpanded = String(toolsOpen);
+			panel.hidden = !toolsOpen;
+		},
+		"source-toggle",
+	);
+	toggle.ariaExpanded = String(toolsOpen);
+	toggle.title = "Search and refills";
+	panel.hidden = !toolsOpen;
+	toolbar.append(toggle);
+	main.append(toolbar, panel);
+	if (deck.length) {
+		const feature = element("section", "", "spotlight");
+		const controls = element("div", "", "row");
+		const step = (d: number) => {
+			cursor = (cursor + d + deck.length) % deck.length;
+			redraw();
+			main
+				.querySelector<HTMLButtonElement>(d > 0 ? ".next-pick" : ".last-pick")
+				?.focus({ preventScroll: true });
+		};
+		const prev = button("← Back", () => step(-1), "last-pick");
+		const next = button("Next →", () => step(1), "next-pick");
+		prev.disabled = next.disabled = deck.length < 2;
+		const pos = element("strong", `${cursor + 1} / ${deck.length}`);
+		pos.ariaLive = "polite";
+		controls.append(prev, pos, next);
+		const choice = byId.get(deck[cursor]);
+		if (choice) {
+			feature.append(card(choice), controls);
+			feature.onkeydown = (e) => {
+				if (
+					e.target instanceof HTMLSelectElement ||
+					busy ||
+					e.altKey ||
+					e.ctrlKey
+				)
+					return;
+				if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+					e.preventDefault();
+					step(e.key === "ArrowLeft" ? -1 : 1);
+				}
+				if (e.key === "Escape") draw.click();
+			};
+			main.append(feature);
+		}
+		return;
+	}
+	const grid = element("div", "", "picks");
+	grid.append(...list.map(card));
+	main.append(grid);
 }
 for (const tab of tabs)
 	tab.onclick = () => {
 		if (!busy && state) {
+			resetFeed();
 			page = tab.textContent || "Discover";
 			notice.replaceChildren();
 			render();

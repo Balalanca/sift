@@ -5,9 +5,29 @@ from collections import defaultdict
 from typing import Any
 
 
+def average_groups(distance: Any, cut: float) -> Any:
+    """Average-linkage cut for the bounded (at most 160) prototype matrix."""
+    import numpy as np
+
+    d = np.array(distance, dtype=np.float64, copy=True)
+    np.fill_diagonal(d, np.inf)
+    labels = np.arange(len(d))
+    sizes = np.ones(len(d))
+    for _ in range(len(d) - 1):
+        a, b = divmod(int(d.argmin()), len(d))
+        if d[a, b] >= cut:
+            break
+        merged = (d[a] * sizes[a] + d[b] * sizes[b]) / (sizes[a] + sizes[b])
+        sizes[a] += sizes[b]
+        labels[labels == b] = a
+        d[a, :] = d[:, a] = merged
+        d[b, :] = d[:, b] = np.inf
+        d[a, a] = np.inf
+    return labels
+
+
 def decorate(topics: list[dict], neural: bool) -> list[dict]:
     import numpy as np
-    from sklearn.cluster import AgglomerativeClustering
 
     if not topics:
         return topics
@@ -15,17 +35,7 @@ def decorate(topics: list[dict], neural: bool) -> list[dict]:
     affinity = matrix @ matrix.T
     # Zero vectors can occur when the fallback encoder has truncated the vocabulary.
     distance = np.clip(1.0 - affinity, 0, 2)
-    np.fill_diagonal(distance, 0)
-    memberships = (
-        AgglomerativeClustering(
-            metric="precomputed",
-            linkage="average",
-            n_clusters=None,
-            distance_threshold=0.69 if neural else 0.86,
-        ).fit_predict(distance)
-        if len(topics) > 1
-        else [0]
-    )
+    memberships = average_groups(distance, 0.69 if neural else 0.86)
     groups: dict[int, list[int]] = {}
     for i, group in enumerate(memberships):
         groups.setdefault(int(group), []).append(i)

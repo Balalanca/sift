@@ -21,7 +21,7 @@ const out = await build({
 					loader: "ts",
 					contents: (await readFile(path, "utf8"))
 						.replace(/img.src = [^;]+;/, "")
-						.replaceAll("●  Local engine", "●  Offline sample")
+						.replaceAll("●  Ready", "●  Offline sample")
 						.replace(
 							'logo.src = "youtube.png"',
 							`logo.src="data:image/png;base64,${(await readFile("extension/public/youtube.png")).toString("base64")}"`,
@@ -46,7 +46,9 @@ const out = await build({
 const js = out.outputFiles[0].text;
 if (/\bfetch\(|XMLHttpRequest|i\.ytimg\.com/.test(js))
 	throw Error("Unexpected network adapter");
-const html = (await read("popup.html")).split("<body>")[1].split("<footer>")[0];
+const html = (await read("popup.html"))
+	.split(/<body\b[^>]*>/)[1]
+	.split("<footer>")[0];
 const css = (await read("popup.css"))
 	.replace(/\bbody\b/g, ".surface")
 	.replaceAll("cursor: pointer;", "cursor: var(--cursor-interaction, auto);");

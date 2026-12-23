@@ -36,6 +36,19 @@ def video_id(url: str) -> str:
     return value if re.fullmatch(ID, value) else ""
 
 
+def channel_id(item: Any) -> str:
+    if isinstance(item, dict) and isinstance(item.get("subtitles"), list):
+        for sub in item["subtitles"]:
+            if isinstance(sub, dict):
+                m = re.fullmatch(
+                    r"https://(?:www[.])?youtube[.]com/channel/(UC[a-zA-Z0-9_-]{22})/?",
+                    str(sub.get("url", "")),
+                )
+                if m:
+                    return m[1]
+    return ""
+
+
 def normalize(item: Any) -> tuple[str, str, str, str] | None:
     if not isinstance(item, dict):
         return None
@@ -132,6 +145,11 @@ def ingest(
             skipped += 1
             continue
         vid, stamp, title, creator = row
+        channel = channel_id(item)
+        if channel:
+            db.execute(
+                "INSERT OR IGNORE INTO creator_links VALUES(?,?)", (vid, channel)
+            )
         db.execute(
             """INSERT INTO videos VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET
   title=coalesce(nullif(excluded.title,''),title), creator=coalesce(nullif(excluded.creator,''),creator)

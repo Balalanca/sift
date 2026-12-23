@@ -8,23 +8,27 @@ from threading import Lock
 
 import httpx
 import ijson
-from fastapi import Body, FastAPI, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Body, FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import StrictBool
 
-from . import concepts, gateway
+from . import concepts, gateway, supply
+from .curation import controls, organize, rule
 from .db import database
 from .discovery import MAX_RUNS, Public, Search, discover, metadata, reserve
 from .evaluation import replay
+from .home import announcement, phrases, subject_root, subject_tags, work_key
 from .model import NEURAL, public_profile, rebuild, summarize
+from .next_page import NextPage
 from .ranking import Action, Settings, Video, available, record, refresh, seed, settings
 from .takeout import LIMIT, ingest
-from .topics import english
+from .topics import ambiguous_audio, english, recheck_case
 
 ORIGIN = "chrome-extension://aclfadmiahemgelnmdbjdpbipdnceiap"
 HOST = "127.0.0.1:49321"
 TABLES = (
     "events",
+    "creator_links",
     "videos",
     "imports",
     "snapshot",
@@ -45,6 +49,10 @@ def create_app(path: Path) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     token = secrets.token_urlsafe(32)
     lock = Lock()
+    refill = Lock()
+    queued = NextPage(path.resolve())
+    first_view = Lock()
+    app.state.refill = refill
     progress = {"stage": "Idle"}
 
     @app.exception_handler(sqlite3.OperationalError)
@@ -91,7 +99,7 @@ def create_app(path: Path) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.6.1"}
+        return {"status": "ok", "version": "0.9.6"}
 
     @app.post("/session")
     def session():
@@ -102,9 +110,20 @@ def create_app(path: Path) -> FastAPI:
         return progress
 
     @app.post("/state")
-    def state():
+    def state(tasks: BackgroundTasks):
         with database(path) as db:
             data = public_profile(db)
+            # Do not delay the visible feed. Prepare once on first use of
+            # an existing profile, never on an idle launch or health probe.
+            if (
+                data.get("version") == NEURAL
+                and not first_view.locked()
+                and db.execute(
+                    "SELECT 1 FROM candidates WHERE source!='starter' LIMIT 1"
+                ).fetchone()
+                and first_view.acquire(False)
+            ):
+                tasks.add_task(queued.prepare)
             usage = db.execute(
                 "SELECT attempts,max(0,last+20-unixepoch()) FROM usage WHERE day=date('now')"
             ).fetchone()
@@ -135,9 +154,24 @@ def create_app(path: Path) -> FastAPI:
                 graph=concepts.GRAPH.is_file(),
                 gateway=gateway.enabled(),
                 ratings=ratings,
+                liked=[
+                    r[0]
+                    for r in db.execute(
+                        "SELECT video FROM actions WHERE active=1 AND kind='worth'"
+                    )
+                ],
                 metrics=metrics,
                 remaining=MAX_RUNS - (usage[0] if usage else 0),
                 cooldown=usage[1] if usage else 0,
+                supply=(
+                    db.execute("SELECT status FROM supply").fetchone()
+                    or ["Ready to start"]
+                )[0],
+                has_inventory=bool(
+                    db.execute(
+                        "SELECT 1 FROM candidates WHERE source!='starter' LIMIT 1"
+                    ).fetchone()
+                ),
                 catalogue=db.execute("SELECT count(*) FROM candidates").fetchone()[0],
                 stats=data["stats"],
                 sample=data.get("sample", 0),
@@ -146,10 +180,20 @@ def create_app(path: Path) -> FastAPI:
                 version=data.get("version"),
                 built=data.get("created"),
                 training=data.get("training"),
-                interests=data.get("atlas", []),
+                interests=organize(
+                    data.get("atlas", []), settings(db).weights, settings(db).moves
+                ),
                 settings=settings(db),
                 feed=available(db, True),
-                engine_version="0.6.1",
+                previous=[
+                    batch
+                    for offset in range(1, 5)
+                    if (batch := available(db, True, offset=offset))
+                ],
+                linked_channels=db.execute(
+                    "SELECT count(distinct channel) FROM creator_links JOIN videos ON video=videos.id"
+                ).fetchone()[0],
+                engine_version="0.9.6",
                 saved=[
                     dict(r)
                     for r in db.execute(
@@ -218,6 +262,40 @@ def create_app(path: Path) -> FastAPI:
             if inserted.rowcount and public_profile(db).get("version") != NEURAL:
                 rebuild(db)
         return {"received": len(items), "added": inserted.rowcount}
+
+    @app.post("/focus")
+    def focus(key: str = Body(embed=True, min_length=1, max_length=160)):
+        with database(path) as db:
+            prefs = settings(db)
+            atlas = public_profile(db).get("atlas", [])
+            keys = {p["label"] for p in atlas} | {
+                p["label"] + "/" + c["label"]
+                for p in atlas
+                for c in p.get("children", [])
+            }
+            if key not in keys:
+                raise HTTPException(400, "Unknown interest")
+            pool = controls(
+                available(db, rotate=True), prefs.weights, atlas, prefs.moves, key
+            )
+            if prefs.audio_check and prefs.exploration == 100:
+                verified = {
+                    r[0][6:]
+                    for r in db.execute(
+                        "SELECT key FROM public_cache WHERE key LIKE 'audio:%' AND payload='en' AND expires>unixepoch()"
+                    )
+                }
+                pool = [v for v in pool if v["id"] in verified]
+            seen: set[str] = set()
+            picks = []
+            for item in sorted(pool, key=lambda v: v.get("last_batch") or 0):
+                name = item["creator"].strip().casefold()
+                if name not in seen and item["source"] != "starter":
+                    seen.add(name)
+                    picks.append(item)
+                if len(picks) == 15:
+                    break
+            return {"feed": picks}
 
     @app.post("/evaluate")
     def evaluate():
@@ -308,17 +386,23 @@ def create_app(path: Path) -> FastAPI:
             lock.release()
 
     @app.post("/refresh")
-    def batch():
+    def batch(tasks: BackgroundTasks):
         if not lock.acquire(False):
             raise HTTPException(409, "A refresh or import is already running.")
         try:
             with database(path) as db:
                 db.execute("BEGIN IMMEDIATE")
                 seed(db)
+                if supply.active(db):
+                    tasks.add_task(supply.update, path, refill)
                 if db.execute(
                     "SELECT 1 FROM candidates WHERE source!='starter' LIMIT 1"
                 ).fetchone():
-                    count = refresh(db, rotate=True)
+                    count = queued.take(db) or refresh(
+                        db, rotate=True, memo=queued.memo
+                    )
+                    if count:
+                        tasks.add_task(queued.prepare)
                     returning = (
                         sum(c["returning_pick"] for c in available(db, True))
                         if count
@@ -346,12 +430,14 @@ def create_app(path: Path) -> FastAPI:
         return {"changed": True}
 
     @app.post("/settings")
-    def preferences(values: Settings):
+    def preferences(values: Settings, tasks: BackgroundTasks):
         with database(path) as db:
             db.execute(
                 "INSERT OR REPLACE INTO preferences VALUES(1,?)",
                 (values.model_dump_json(),),
             )
+            if supply.active(db):
+                tasks.add_task(supply.update, path, refill)
         return {}
 
     @app.post("/export")
@@ -366,8 +452,28 @@ def create_app(path: Path) -> FastAPI:
     @app.post("/delete")
     def delete():
         with lock, database(path) as db:
+            queued.clear()
+            rule.cache_clear()
+            announcement.cache_clear()
+            work_key.cache_clear()
+            subject_root.cache_clear()
             english.cache_clear()
-            for table in (*TABLES, "summary", "embeddings", "usage", "public_cache"):
+            recheck_case.cache_clear()
+            ambiguous_audio.cache_clear()
+            phrases.cache_clear()
+            subject_tags.cache_clear()
+            for table in (
+                *TABLES,
+                "channels",
+                "creator_checks",
+                "public_links",
+                "supply",
+                "summary",
+                "embeddings",
+                "title_language",
+                "usage",
+                "public_cache",
+            ):
                 db.execute(f"DELETE FROM {table}")
         return {}
 

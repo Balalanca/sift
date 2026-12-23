@@ -56,12 +56,21 @@ export async function call<T = unknown>(
 		response = await fetch(base + path, {
 			method: "POST",
 			headers,
+			// A stalled initial read must eventually offer a retry. Mutations
+			// and imports have their own lifetimes and must not be replayed.
+			signal: path === "state" ? AbortSignal.timeout(20000) : undefined,
 			redirect: "error",
 			body: body instanceof FormData ? body : JSON.stringify(body),
 		});
 	} catch (error) {
 		token = "";
 		// Never replay a mutation if the connection failed after dispatch.
+		if (
+			path === "state" &&
+			error instanceof Error &&
+			error.name === "TimeoutError"
+		)
+			throw new TypeError("Engine did not respond");
 		if (retry && ["state", "progress"].includes(path))
 			return call(path, body, false);
 		throw error;

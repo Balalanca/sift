@@ -1,9 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sift</title><link rel="stylesheet" href="popup.css"></head>
-<body>
+<body class="starting">
+<div class="launch" role="status" aria-label="Starting Sift">
+<svg class="emblem" aria-hidden="true" viewBox="0 0 96 96" fill="none" stroke-linejoin="round" stroke-linecap="round">
+<path class="halo" d="M48 5 91 48 48 91 5 48Z"/>
+<path class="trail" pathLength="100" d="M48 15 81 48 48 81 15 48Z"/>
+<path class="glyph" d="M30 48 48 30H60L42 48H54L36 66H48L66 48"/>
+</svg></div>
 <header>
-<div class="brand"><svg aria-hidden="true" width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#e5c586" stroke-width="1.5"><path d="M16 1 31 16 16 31 1 16Z"/><path d="M7 16 16 7H22L13 16H19L10 25H16L25 16" stroke-linejoin="round"/></svg>Sift</div>
-<small id="connection">Connecting…</small></header>
+<div class="brand"><svg aria-hidden="true" width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="#ff0033" stroke-width="2.25"><path d="M16 1 31 16 16 31 1 16Z"/><path d="M7 16 16 7H22L13 16H19L10 25H16L25 16" stroke-linejoin="round"/></svg>Sift</div>
+<small id="connection"></small></header>
 <nav aria-label="Sift">
 <button><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2.5 5.5L8 16l2.5-5.5Z"/></svg>Discover</button>
 <button><svg viewBox="0 0 24 24"><circle cx="8" cy="9" r="5"/><circle cx="17" cy="15" r="4"/><circle cx="7" cy="18" r="2"/></svg>Atlas</button>

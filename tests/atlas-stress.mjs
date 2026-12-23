@@ -97,6 +97,7 @@ try {
 		assert.equal(await p.locator(".family").count(), n);
 	}
 	await p.getByRole("button", { name: "Discover", exact: true }).click();
+	await p.getByRole("button", { name: "Search", exact: true }).click();
 	await p.getByRole("button", { name: "Find fresh picks" }).click();
 	await p.getByText(/Wait before retrying/).waitFor();
 	assert.equal(refills, 1);

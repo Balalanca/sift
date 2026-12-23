@@ -38,8 +38,13 @@ def valid(path: Path, meta: tuple[int, str]) -> bool:
 
 
 @lru_cache(maxsize=1)
+def verified() -> bool:
+    return all(valid(ROOT / name, meta) for name, meta in FILES.items())
+
+
+@lru_cache(maxsize=1)
 def runtime() -> tuple[Any, Any]:
-    if not all(valid(ROOT / name, meta) for name, meta in FILES.items()):
+    if not verified():
         raise ValueError("Missing or corrupt local encoder")
     import onnxruntime as ort
     from tokenizers import Tokenizer
@@ -58,10 +63,17 @@ def runtime() -> tuple[Any, Any]:
     )
 
 
+class EncoderUnavailable(RuntimeError):
+    """The locally packaged inference provider failed to start."""
+
+
 def embed(texts: list[str]) -> Any:
     import numpy as np
 
-    tok, model = runtime()
+    try:
+        tok, model = runtime()
+    except Exception as exc:
+        raise EncoderUnavailable("Local encoder unavailable") from exc
     result = np.empty((len(texts), 384), dtype=np.float32)
     order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
     for start in range(0, len(texts), 32):

@@ -23,7 +23,13 @@ try {
 	await page.getByText("Atlas", { exact: true }).click();
 	await page.locator(".map circle").first().press("Enter");
 	await page.locator(".trend span, .series rect").first().waitFor();
+	await page.getByText("See picks", { exact: true }).click();
+	await page.locator(".interest-tools article").first().waitFor();
+	await page.getByText("Close picks", { exact: true }).click();
+	await page.getByLabel("Adjust interest").selectOption("less");
+	await page.getByLabel("Restore interest").waitFor();
 	await page.getByText("Discover", { exact: true }).click();
+	await page.locator(".source-toggle").click();
 	await page.locator(".youtube summary").click();
 	await page.getByText("Get ideas offline").click();
 	await page.getByText("Random topic · Porcelain").click();

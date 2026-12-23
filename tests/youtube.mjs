@@ -1,12 +1,13 @@
 // Opt-in live layout check. Only a public NASA link in a fresh signed-out profile.
 // No media playback, consent bypass, feedback submission or profile access.
 
+import { mkdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 
-const ext = resolve("extension/dist");
+const ext = resolve(process.env.SIFT_EXTENSION || "extension/dist");
 const browser = await chromium.launchPersistentContext("", {
-	channel: "chromium",
+	channel: process.env.SIFT_BROWSER || "chromium",
 	headless: true,
 	args: [
 		`--disable-extensions-except=${ext}`,
@@ -53,7 +54,16 @@ try {
 		.locator("ytd-watch-metadata #owner #channel-name a")
 		.first()
 		.isVisible();
-	console.log({ count, creator });
+	const bar = page.locator("#sift-feedback");
+	const version = await bar.getAttribute("data-sift-version");
+	if (
+		version !==
+		JSON.parse(await readFile(resolve(ext, "manifest.json"), "utf8")).version
+	)
+		throw Error("Stale feedback version");
+	await mkdir("artifacts", { recursive: true });
+	await bar.screenshot({ path: "artifacts/youtube-bar.png" });
+	console.log({ count, creator, version });
 	if (!creator || count !== 1) throw Error("Unexpected YouTube layout");
 } finally {
 	await browser.close();

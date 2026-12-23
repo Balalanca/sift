@@ -9,7 +9,7 @@ const browser = await chromium.launch({ channel: "chromium", headless: true });
 try {
 	const page = await browser.newPage({ viewport: { width: 128, height: 128 } });
 	await page.setContent(
-		"<style>body{margin:0;display:grid;place-items:center;background:#073d32;height:128px;border-radius:26px}svg{width:102px;height:102px;stroke-width:2.1}</style>" +
+		"<style>body{margin:0;display:grid;place-items:center;background:#101010;height:128px;border-radius:26px}svg{width:102px;height:102px;stroke-width:2.1}</style>" +
 			mark,
 	);
 	await writeFile(

@@ -1,4 +1,140 @@
 # Development log
+## 0.9.6 installation and first feed
+
+New profiles with an imported history and no independent videos can choose an automatic public refill or import a local list. The recurring-channel checkbox starts off. The popup checks for inventory before requesting its first batch, stops waiting on changes in another window and offers setup help when the engine is unavailable. The installation guide covers the shared Chrome and Edge profile, checksums and troubleshooting.
+
+Local checks passed for all 161 Python and 20 JavaScript tests, source Chromium, worker, layout, feedback, Atlas stress and offline preview. Selection p95 was 18.1 ms across the 2,020-page synthetic run while packaging. This measures selection only. Browser store distribution, signing, independent preference comparisons and sustained reliability remain separate release gates.
+
+## 0.9.5 feed frequency
+
+Settings now groups hidden words with two optional local frequency preferences. The ranker makes space after three matches on a page for a reduced subject. It also checks the previous three pages for a rare subject. Both preferences are soft and leave maximum exploration alone. They never add votes. Series inference requires three matching titles and a majority of the creator's catalogue. Home can also recognize repeated specific phrases or longer keywords on a known channel with two recent days of matching evidence. This fallback requires stronger semantic agreement than a named subject.
+
+All 161 Python and 19 JavaScript tests passed. The synthetic rotation check covered 2,020 pages with 9.8 ms selection p95. Expanded filters fit at 320, 360 and 400 px. Source Chromium, packaged Chromium and Edge, feedback, Atlas stress, worker and preview checks passed. The isolated Windows upgrade checked 1,562 file hashes and preserved an unrelated file on removal. All five release checksums matched. The installed engine reported healthy, startup and native registration were preserved and Edge showed 0.9.5 enabled after reload. Finite inventories can still cause late repeats among familiar picks.
+
+## 0.9.4 familiar supply
+
+A recent creator and an independently recognized subject can now support a familiar pick together. The fallback needs two recent days of matching titles from the same creator, a named subject and semantic agreement. It cannot admit an unfamiliar creator to Home. Excluded video IDs no longer contribute evidence through a renamed title. The creator limit remains one per page.
+
+The new operator-only holdout experiment removes the latest fifth of events and clears actions, impressions, preferences and model snapshots on a memory copy before rebuilding. It reports aggregate overlap after 1, 5, 10 and 20 pages. The comparison with a prior ranker was mixed across settings and page depths. A fixed current catalogue cannot establish viewer satisfaction. The separate offline refresh test covered all ten settings and the mixed slider sequence. Pages can include previously presented videos when inventory runs low. Longer-term supply and quality remain under observation.
+
+All 157 Python and 19 JavaScript tests passed. Source and packaged browser smoke tests, layout, Atlas stress, feedback, worker and preview checks passed. The 2,020-page synthetic run measured 17.6 ms selection p95 during packaging. The isolated Windows upgrade checked 1,562 files and preserved an unrelated file. The release hashes matched, the installed engine returned healthy, startup and native registration were verified and Edge showed 0.9.4 enabled after reload.
+
+## 0.9.3 recommendation variety
+
+The first five cards now rotate creators across recent batches. Explicit interests and recurring channel subjects help space related picks. Generic verbs no longer qualify as single-word interests. Above 50%, the target distance increases with exploration. The open slots favor standalone introductions over fragments and make space for the smaller independent catalogue. Maximum exploration skips those ordering preferences. Title screening detects conflicting language labels and checks quoted works independently. Unknown audio is still excluded when maximum exploration audio verification is enabled.
+
+Daily replay now records aggregate creator concentration and repeated interest labels for the first five slots. Personal replays exposed late-page Home pressure that still needs attention. The chronological comparison used a fixed current catalogue with later watches withheld and feedback removed. Catalogue coverage and creator selection limit any inference about future satisfaction.
+
+Local checks passed for 151 Python tests, 19 Node tests, the Worker, layouts, Atlas stress, preview, source Chromium and packaged Chromium and Edge. The synthetic 2,020-page run reported an 11.3 ms selection p95. The isolated Windows upgrade checked 1,562 files and preserved the unrelated file on uninstall. Release hashes, installed health, native registration and Edge reload were checked. No week-long result is claimed.
+
+## 0.9.2 cold starts and recommendation cards
+
+Existing neural profiles can reuse title language decisions, embeddings and local similarity calculations without starting the training stack. Missing inputs can still require classification or inference. New supplies prepare vectors outside the profile write lock. Opening an existing feed schedules one disposable offline page after the response. A changed profile or expired page invalidates it. The standalone language-cache path closes its transaction before discovery reserves a write lock.
+
+The popup draws an animated Sift mark during startup, respects reduced motion and offers Retry on a stalled state read. Cards have three controls, duration on the thumbnail when available, and a reversible For me rating. The local reliability summary distinguishes complete daily attempts from short spot checks.
+
+The release check rejected an outdated frozen ranking module. The fresh executable passed comparison against the source and launcher. Local checks passed for 141 Python tests, 19 Node tests, the Worker simulation, layout, controls, Atlas stress, preview and 2,020 synthetic pages (selection p95 12.3 ms). Biome reported four CSS specificity warnings and informational style suggestions. Source Chromium and packaged Chromium and Edge passed a full restart with a synthetic profile. On this machine the packaged restart to visible cards measured 1,358 ms in Chromium and 1,042 ms in Edge with thumbnails off. These timings exclude native messaging and live inventory.
+
+The isolated Windows upgrade checked 1,562 file hashes and preserved an unrelated file on uninstall. Release checksums matched. The installed upgrade preserved startup and matched extension and engine hashes. Both host registrations, health and the reloaded Edge popup were checked. The ongoing multi-day assessment has no final result yet.
+
+## 0.9.1 refresh performance
+
+The engine reuses unchanged interest comparisons across local refreshes and speculative page preparation. The bounded in-memory cache is scoped to the engine, clears with profile deletion, and keys comparisons by candidate metadata, effective channel evidence, accepted languages, dated watches and active feedback. Page composition, exposure penalties and rotation are recalculated. The extension shows the selected page’s actual creator and angle counts, with a preview while adjusting exploration.
+
+The offline reliability check includes a 13-page slider sequence in addition to independent per-setting runs. It now distinguishes first-page latency from subsequent refresh timing and counts repeated titles separately. Daily checks sample availability when the device is running. They cannot establish continuous uptime.
+
+Measured on synthetic fixtures. Python formatting, lint and type checking, 130 backend tests, 18 JavaScript tests, replay, the Worker simulator and browser layout checks passed. JavaScript lint reported informational suggestions. Rotation completed 2,020 pages with selection p95 of 18.6 ms during the build. Source Chromium and packaged Edge and Chromium passed. The isolated upgrade verified 1,562 file hashes and preserved an unrelated file on removal. All sidecar hashes matched. The silent installed upgrade preserved startup, matched the packaged engine and extension, verified host registration and returned healthy at 0.9.1. Existing browser sessions were left alone.
+
+## 0.9.0 unsigned Windows preview
+
+Added a separate opt-in older-upload path for recurring channels and deployed the capped /uploads endpoint to the existing free staging Worker. Each page reserves three upstream requests. The ledger limits are 40 per installation and 200 globally per Pacific day. Search and audio budgets are unchanged. The new path checks consent and channel eligibility again before storing results. Local upload metadata expires after 28 days on database access. Changing the slider to 100 skips personalized refills.
+
+Home can recognize a series from two recent viewing days on a known channel. Guided selection varies the preferred distance and creator mix, protects deep inventory for later pages and identifies adjacent angles. Novelty on both axes is reserved for settings above 50%. Offline maximum exploration skips IDs without usable audio labels before scoring. The reliability command records only aggregate metrics outside the repository. Offline replay and live label checks were exercised separately. The seven-day assessment has started. No continuous uptime, guaranteed inventory or viewer preference result is claimed.
+
+Measured with synthetic fixtures on Windows. The 129 Python and 18 JavaScript tests passed. Python formatting, lint and types passed. JavaScript lint reported informational suggestions only. Replay, the Worker simulator, feedback layout, four-view layout, Atlas stress and offline preview passed. The selector completed 2,020 pages across 101 slider settings with 22.7 ms p95 on the synthetic fixture during concurrent build work. Source Chromium and packaged Chromium and Edge smoke tests passed. The isolated Windows upgrade checked 1,562 file hashes and preserved an unrelated file during removal. All release sidecar hashes matched. The silent installed upgrade preserved startup and verified the host registrations, engine, extension payload and health. No live browser windows were manipulated.
+
+## 0.8.0 unsigned Windows preview
+
+The watch bar now sets explicit neutral surfaces and red accents. Settings provides a manual reload, and a mismatch between the running manifest and engine versions surfaces a warning. A signed-out, headless Edge check on a public YouTube watch page found one 0.8.0 control and a visible creator. The consent overlay partly covered the control. Separate fixtures checked both themes at eight widths with green page variables, stale markup replacement, feedback and undo. Existing user tabs and the live browser extension manager were left untouched.
+
+Rejected items no longer count toward recurring channel thresholds. Some promotional phrases receive a ranking penalty. At maximum exploration, sampling retains verified English candidates before requesting additional checks. Feed rotation tolerates a single server error while preserving denial and quota backoff. The local comparison filters duplicate input and reports decided choices separately from abstentions.
+
+Measured on Windows. 118 Python and 17 Node tests passed, with formatting, types, lint (informational suggestions only), replay, Worker, layout, Atlas stress, preview, source Chromium and packaged Chromium and Edge checks. Synthetic rotation passed 2,020 pages over all 101 settings with 13.2 ms p95 selection time. In a separate synthetic test with 2,200 candidates and 300 cached English labels, 20 prepared pages returned all 300 unique IDs without lookups. The longest measured transaction was 29.08 ms in the targeted run, excluding preparation and rendering. These tests do not establish live supply, preference or end-to-end speed.
+
+All release checksums matched. Isolated upgrade from 0.2.0 verified 1,562 files and preserved an unrelated file on uninstall. The silent installed upgrade from 0.7.0 preserved startup, matched the packaged engine and extension files, verified both native host registrations and returned 0.8.0 from the health endpoint. No live browser reload, multi-day preference study, independent PC certification, signed update or store release is claimed.
+
+## 0.7.0 unsigned Windows preview
+
+Added reversible Atlas controls for frequency, hiding, grouping and separating supported subtopics. Focused local picks leave the main feed and impression history untouched. The full view offers a tab-only comparison of current picks with manually supplied titles. It makes no search or training calls. The YouTube strip replaces stale markup on injection and uses a red mark, dark or light neutral surfaces and two rating controls.
+
+The Windows engine can prepare one complete page in a temporary in-memory copy after a refresh. It uses cached language checks only, limits preparation to profiles up to 192 MiB and rejects stale results after database changes or two minutes. Public feed imports retain channel IDs and skip re-encoding existing candidates. The optional lookup limits are unchanged.
+
+Measured locally on Windows. Formatting, Python lint and types, 111 backend tests, synthetic replay, 17 Node tests, the Worker suite, Atlas stress, popup layout, feedback layout, offline preview and source Chromium integration passed. Extension lint reported informational suggestions only. The synthetic rotation exercise completed 20 pages at each of 101 settings with the requested split and no repeated IDs. Final selection p95 was 12.8 ms on this fixture, excluding retrieval, encoding, API requests and UI. Real catalogue supply remains finite.
+
+The live signed-out YouTube mount check found one control and creator. Both packaged Edge and Chromium tests passed with temporary profiles. A separate hidden instance restarted after forced termination and exited after inactivity. An isolated upgrade from 0.2.0 verified 1,562 file hashes and preserved an unrelated file on uninstall. The silent installed upgrade preserved startup and passed native host, engine state and extension file checks. Existing browser tabs were left alone. No signing, store publication, signed updater, external beta study, live twenty-page guarantee or clean-VM sign-in certification is claimed.
+## Recommendation quality across refreshes
+
+After an earlier batch, familiar slots through 50% exploration use word and phrase similarity to the two closest distinct titles from the same creator. This reranks eligible picks only. The comparison uses up to 1,500 recent titles from 90 days, skips negative actions and scores 64 candidates at a time. Recent channels and near-duplicate titles get a stronger cooldown. Credited tracks can match alternate versions. Numbered subjects can qualify with repeated evidence. Obscured titles move down within the same recommendation category. Language screening now handles lowercase guest credits in all-caps titles. Discovery filters cover more listing and episode formats.
+
+Formatting, lint, type checks, 105 backend tests and synthetic replay passed. Synthetic coverage exercises three consecutive pages at seven exploration levels and checks masked-title ordering. In local Home simulations, later-watch matches improved on each full page across overlapping dates, with a small first-page top-five decline. A separate check with short disjoint outcome windows had few matches, with gains confined to page three. The current catalogue, tuning on overlapping histories and limited labels constrain interpretation. No satisfaction or live supply claims follow from these tests.
+
+## First-page title quality
+
+Guided picks give less weight to weak subject matches from unfamiliar channels. Short stream notices move down the familiar and guided lists. Discovery skips obvious property listings and prefers standalone titles to later installments. Topic evidence preserves recurring names across title separators, avoids phrases spanning those separators and drops generic single-word labels. English screening rechecks ambiguous all-caps titles in lowercase and invalidates the previous language cache.
+
+Formatting, lint, type checks, 91 backend tests and synthetic replay passed. Offline replay on overlapping cutoffs improved first-page later-watch matches, left the top five level overall and reduced cumulative matches across three pages. This version prioritizes the first page. The current catalogue and historical watches cannot establish past availability or satisfaction. The title filters are heuristics. The separate English audio requirement at maximum exploration stays in place.
+
+## Home rotation and guided recommendations
+
+Home leads with subject evidence. Once Sift has offered a creator, recent viewing across distinct days and similarity to multiple examples from that creator help rank subsequent uploads. Moderate similarity to disliked titles lowers a pick's score. Close matches remain excluded. On refresh, when fewer than two pages of unseen creators remain, a bounded preference for creators with multiple eligible uploads helps preserve one-off matches.
+
+Guided exploration keeps familiar subjects eligible on known channels and anchors new subjects to recurring creators. A nearby angle has a distinct explanation. Recent titles and creators incur a four-batch diversity penalty. Higher exploration also checks prior subjects across languages. English audio verification at maximum exploration is unchanged.
+
+Local checks passed for formatting, lint, types, 86 backend tests, synthetic replay, 17 extension tests, layout, feedback, Atlas stress, Worker and preview checks. Extension lint retains nine warnings. Offline chronological comparisons used the current catalogue and overlapping windows. They suggest a small improvement across multiple pages with a mixed first-page result. Later watches are an imperfect proxy for satisfaction. No live refill capacity was measured.
+
+## YouTube palette, Atlas navigation and ranking follow-up
+
+Sift uses dark neutral surfaces, white controls and red accents. The YouTube controls inherit the site's light and dark colors. The Atlas drops the zoom toggle and includes Back, Escape, reselecting a bubble and tapping empty space. Returning restores the map scroll position. Monthly bars have labels. Cards show existing positive feedback and hour-length durations. The popup preserves ranked order within each batch.
+
+A single rejection no longer suppresses every video from a channel. Explicit blocks remain effective. Identical normalized titles do not count as separate evidence in Home, and distinct viewing days increase subject weight. Within a batch, a repeated title is suppressed even from another creator. Ranking limits novelty comparisons to eligible candidates. A local language cache and an impression index reduce repeated work. Local deletion clears the language cache.
+
+81 backend and 17 Node tests passed with format, typing, replay, Worker, layout, feedback, Atlas stress, preview and packaged Chromium smoke checks. Biome completed with warnings. The isolated browser reloaded to cards in 190 ms with thumbnails blocked. In a six-run local comparison at 26% exploration, median ranking time was 1.01 s with warm caches and 3.98 s with language and title caches cleared. This excludes starting the engine and network refills. Synthetic replay recall@4 remained 0.75. These checks do not measure personal satisfaction. Local installation verified by hash and state response. Edge hot reload remains unverified.
+
+## Atlas collisions and stricter Home, local follow-up
+
+The overview moves each whole SVG family inside a small circular range around its packed center. Nearby families deflect on contact, larger ones move less on impact, and reduced motion and focus controls remain available. Synthetic checks tracked the label, rim and nested cells in Chromium. A 36-body simulation ran for two simulated minutes without overlaps or centers leaving their ranges.
+
+At zero exploration, a channel qualifies by itself after four distinct videos across three days within 90 days, with at least one visit within 30 days. Otherwise it needs a visit within 45 days and a subject match. Channel IDs take precedence over names. From 1 to 24 percent, unfamiliar channels have a gradually increasing cap and still need subject evidence. The refill scheduler favors recurring channels at low settings.
+
+77 backend and 17 Node tests passed with lint, typing, formatting, replay, Worker, layout, feedback, Atlas stress and preview checks. Three in-memory Home batches returned 45 distinct videos from known creators. The packaged Chromium smoke test passed. The installed Home refresh returned 15 fresh picks from familiar creators. This measures the selection rules only.
+
+## Discovery controls and Atlas motion, local follow-up
+
+Home requires subject evidence even for recurring creators. Related channel feeds are opt-in. From 1 through 50 percent, new subjects require a recurring channel. Above 50 percent both may be new. At 100 percent Sift shuffles eligible videos and can require an English default audio language via the deployed Worker. That check uses public IDs, skips unknowns and caches labels locally for a day. It has separate daily limits of 500 global batches and 100 per installation. Manual search retains the 10 and 3 limits. Labels can be inaccurate and eligible results can run out.
+
+Discover can shuffle one pick at a time and revisit up to four previous batches. Search and data controls collapse. YouTube offers two feedback buttons. Atlas groups drift against a fixed star field and pause for pointer or keyboard interaction. Reduced motion disables drift. Desktop changes are local and absent from the published installer.
+
+71 backend tests and 15 Node tests passed. Formatting, typing, lint, replay, Worker, layout, feedback, Atlas stress, offline preview and isolated packaged Chromium smoke checks passed. Layout tests cover movement, hover pause, reduced motion, earlier picks and shuffling. A live metadata check returned 33 English labels for 50 IDs. Two installed refreshes each returned 15 fresh picks, taking 18.6 and 1.9 seconds respectively. These timings include reading state. Relevance still needs viewer judgment. Edge reload remains unverified.
+
+## Home ranking and recurring channel supply, local follow-up
+The earlier tests measured uniqueness and mix allocation. They did not establish relevance. Home now requires a recurring creator, a specific repeated subject, or a close match to explicit positive feedback when the profile has events or actions. A weak cluster match alone does not qualify. Title evidence uses distinct videos on different days, a 90-day window and a most recent watch within 45 days. Neural subject matches require agreement with two examples. The previous batch's creators have a rotation penalty. Exploration excludes linked uploads, watched subject labels and distinctive phrase overlaps. Changing the slider refreshes the feed immediately for trained profiles.
+
+Takeout imports now preserve canonical channel IDs locally. With automatic refills and separate creator consent enabled, familiar slots can use public channel feeds. Only channel IDs are sent for this lookup. At 100% exploration, new refill runs use independent channels. Search stays separate. The channel links are included in local export and deletion. This update is local and is not included in the published 0.6.1 installer.
+
+62 backend tests and 14 Node tests passed, along with formatting, typing, replay, Worker, layout, feedback, Atlas, preview and packaged Chromium checks. Synthetic fixtures cover misleading high similarity, one-off viewing, recency, creator consent and slider changes. A local in-memory check of ten consecutive Home batches followed by ten other settings returned 300 distinct IDs. This measures evidence and allocation, not whether a viewer enjoyed a video.
+
+## Renewable catalogue, local follow-up
+Automatic refills are opt-in for the neural engine. Saving preferences or pressing Refresh picks can start a background task. The first run reads a pinned [public metadata index from sushan98](https://huggingface.co/datasets/sushan98/youtube-creative-commons-15k) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), filters the rows and encodes titles locally. Subsequent runs rotate through public YouTube channel feeds in a shuffled order independent of the profile. No gateway search or community allowance is used. Up to eight feeds are checked per run, with a 30-second pause between runs, 240 requests per UTC day and a week between checks of the same channel. Offline failures leave local picks accessible. Channel feeds can omit duration. English screening and link checks cannot guarantee language or availability.
+
+Refresh samples up to 1,200 unseen candidates before falling back to the full catalogue on a shortage. Exploration never reuses a shown ID. Only if the full pool falls short can an untouched creator from more than 20 batches ago contribute another eligible unseen title. Familiar slots still allow labelled returns after exhausting fresh matches. Empty selections can retry once when new inventory arrives. Each batch has 15 slots, so percentages round to whole videos.
+
+53 Python tests, 14 Node tests, replay, lint, type checks, worker, layout, feedback, atlas, preview and packaged Chromium checks passed. Synthetic coverage includes three selections at each integer percentage and a pending refill at zero community allowance. In separate local, in-memory checks, a 131-batch sweep including all slider settings produced 1,965 distinct IDs. A subsequent 100-batch run at maximum exploration produced 1,500 distinct IDs with a median of 0.69 s and 95th percentile of 1.05 s. The first live background run added 87 entries. Results depend on available inventory and profile. No individual viewing data or public index files are included in Git.
+
+## Local engine follow-up after 0.6.1
+Repeated weak character matches could add up to a feedback veto. Score individual pairs before accumulation and ignore similarities below 0.18. For neural profiles with at least 16 topics, discount shared similarity by at most 0.10 before assigning the familiar and exploration buckets. The independent history and action checks still apply. These are heuristics. A finite pool of unseen creators will eventually run out.
+
+49 backend tests passed, including synthetic regression cases for accumulated feedback, shared phrasing and strong individual matches. Ruff, mypy and synthetic replay passed. This follow-up is separate from the published 0.6.1 preview.
+
 ## 0.6.1 refresh and watch-page feedback
 Refresh picks is a local action. It prioritizes unseen videos, excludes the current batch, and rotates untouched earlier suggestions into familiar slots in oldest-batch order. Returned cards have a Shown earlier label. Find fresh picks is an explicit separate action subject to existing lookup limits. Exploration slots exclude returns. A finite pool can still produce a short batch or no alternatives.
 

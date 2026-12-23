@@ -14,7 +14,7 @@ try {
 		route.fulfill({
 			contentType: "text/html",
 			body: `<!doctype html><style>body{margin:12px;font:14px Arial}h1{font-size:19px;margin:0}ytd-watch-metadata{display:block}#owner{margin-top:10px}</style>
- <ytd-watch-metadata><div id="title"><h1>How to throw a porcelain bowl</h1></div><div id="owner"><div id="channel-name"><a>Studio Notes</a></div></div></ytd-watch-metadata>`,
+ <ytd-watch-metadata><div id="title"><h1>How to throw a porcelain bowl</h1></div><div id="sift-feedback" data-id="abcdefghijk" data-sift-version="0.4.0">Old controls</div><div id="owner"><div id="channel-name"><a>Studio Notes</a></div></div></ytd-watch-metadata>`,
 		}),
 	);
 	await page.goto("https://www.youtube.com/watch?v=abcdefghijk");
@@ -28,16 +28,41 @@ try {
 	});
 	const bar = page.locator("#sift-feedback .bar");
 	await bar.waitFor({ timeout: 4000 });
+	assert.equal(await page.locator("#sift-feedback").count(), 1);
+	assert.equal(
+		await page.locator("#sift-feedback").getAttribute("data-sift-version"),
+		"0.9.6",
+	);
+	assert.equal(
+		await bar
+			.locator(".brand svg")
+			.evaluate((el) => getComputedStyle(el).backgroundColor),
+		"rgb(255, 0, 51)",
+	);
 	await mkdir("artifacts", { recursive: true });
 	for (const dark of [false, true]) {
 		await page.evaluate((dark) => {
+			document.documentElement.toggleAttribute("dark", dark);
 			document.body.style.background = dark ? "#0f0f0f" : "#fff";
 			document.body.style.color = dark ? "#fafafa" : "#111";
+			document.body.style.setProperty("--yt-spec-text-primary", "#00ff00");
+			document.body.style.setProperty("--yt-spec-base-background", "#00ff00");
 			document.body.style.setProperty(
 				"--yt-spec-text-secondary",
 				dark ? "#aaa" : "#555",
 			);
 		}, dark);
+		assert.equal(
+			await bar.evaluate((b) => getComputedStyle(b).backgroundColor),
+			dark ? "rgb(39, 39, 39)" : "rgb(242, 242, 242)",
+		);
+		assert.equal(
+			await bar
+				.locator("button")
+				.first()
+				.evaluate((b) => getComputedStyle(b).color),
+			dark ? "rgb(241, 241, 241)" : "rgb(15, 15, 15)",
+		);
 		for (const width of [490, 375, 350, 312, 290, 255, 230, 160]) {
 			await page.locator("ytd-watch-metadata").evaluate((el, n) => {
 				el.style.width = n + "px";
@@ -56,10 +81,20 @@ try {
 	await page.locator("ytd-watch-metadata").evaluate((el) => {
 		el.style.width = "490px";
 	});
-	const yes = page.getByRole("button", { name: "Worth it" });
+	assert.equal(await bar.getByRole("button").count(), 2);
+	assert.equal(await bar.locator("select").count(), 0);
+	const yes = page.getByRole("button", { name: "For me", exact: true });
 	await yes.click();
 	await page.getByText("Saved in Sift").waitFor({ timeout: 3000 });
 	assert.equal(await yes.getAttribute("aria-pressed"), "true");
+	await page.waitForFunction(
+		() =>
+			getComputedStyle(
+				document
+					.querySelector("#sift-feedback")
+					.shadowRoot.querySelector("button"),
+			).backgroundColor === "rgb(207, 0, 41)",
+	);
 	await page.screenshot({
 		path: "artifacts/rating-saved.png",
 		animations: "disabled",
@@ -76,8 +111,7 @@ try {
 		{ timeout: 3000 },
 	);
 	assert.equal(await yes.getAttribute("aria-pressed"), "false");
-	await page.keyboard.press("Tab");
-	await page.keyboard.press("End");
+	await page.keyboard.press("Enter");
 	await page.getByText("Undone").waitFor({ timeout: 3000 });
 	assert.deepEqual(sent, ["worth", "reject", "undo"]);
 	assert.equal(await yes.getAttribute("aria-pressed"), "true");

@@ -3,7 +3,7 @@ param([switch]$Upgrade)
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/../.."
 $env:NSISDIR=(Resolve-Path 'artifacts/tools/nsis-3.13').Path
-$folder=(New-Item -ItemType Directory -Path "artifacts/v061/check-$([guid]::NewGuid())").FullName
+$folder=(New-Item -ItemType Directory -Path "artifacts/v096/check-$([guid]::NewGuid())").FullName
 if ($folder.Contains('$')) {throw 'Use a build path without dollar signs'}
 & "$env:NSISDIR/Bin/makensis.exe" /V2 "/DSIFT_TEST_DIR=$folder" packaging/windows/setup.nsi
 if ($LASTEXITCODE) {throw 'Test compilation failed'}
@@ -17,7 +17,7 @@ if ($Upgrade) {
 }
 $install=Start-Process -FilePath "$folder/sandbox.exe" -WindowStyle Hidden -ArgumentList '/S' -Wait -PassThru
 if ($install.ExitCode) {throw 'Test installation failed'}
-$root=(Resolve-Path 'artifacts/v061/dist/Sift').Path
+$root=(Resolve-Path 'artifacts/v096/dist/Sift').Path
 $files=Get-ChildItem -LiteralPath $root -File -Recurse
 foreach ($file in $files) {
  $target=Join-Path "$folder/payload" $file.FullName.Substring($root.Length+1)

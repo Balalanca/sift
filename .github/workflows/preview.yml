@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['extension/public/manifest.json', 'packaging/windows/**', '.github/workflows/preview.yml']
-    tags: ['v0.6.1-preview']
+    tags: ['v0.9.6-preview']
 permissions:
   contents: read
 jobs:
@@ -28,23 +28,30 @@ jobs:
       - run: node tests/worker.mjs
       - run: npx playwright install chromium --no-shell
       - run: node tests/layout.mjs
+      - run: node tests/feedback-layout.mjs
+      - run: node tests/atlas-stress.mjs
+      - run: node tests/preview.mjs
+      - run: node tests/check-preview.mjs
       - run: ./packaging/windows/compiler.ps1
       - run: ./packaging/windows/build.ps1
       - run: .venv/Scripts/python -m pytest backend
+      - run: .venv/Scripts/python experiments/rotation.py
+        env:
+          PYTHONPATH: backend
       - run: ./packaging/windows/verify-runner.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: sift-windows-preview
           if-no-files-found: error
           path: |
-            artifacts/Sift-0.6.1-Setup.exe
-            artifacts/Sift-0.6.1.zip
-            artifacts/Sift-0.6.1-extension.zip
+            artifacts/Sift-0.9.6-Setup.exe
+            artifacts/Sift-0.9.6.zip
+            artifacts/Sift-0.9.6-extension.zip
             artifacts/SHA256SUMS.txt
             artifacts/RELEASE_NOTES.md
             artifacts/INSTALLATION.md
   prerelease:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.6.1-preview'
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.9.6-preview'
     needs: preview
     runs-on: ubuntu-latest
     permissions:
@@ -60,5 +67,5 @@ jobs:
         run: |
           sha256sum --strict -c SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Sift 0.6.1 Windows preview (unsigned)" --notes-file RELEASE_NOTES.md \
-            Sift-0.6.1-Setup.exe Sift-0.6.1.zip Sift-0.6.1-extension.zip SHA256SUMS.txt INSTALLATION.md RELEASE_NOTES.md
+            --title "Sift 0.9.6 Windows preview (unsigned)" --notes-file RELEASE_NOTES.md \
+            Sift-0.9.6-Setup.exe Sift-0.9.6.zip Sift-0.9.6-extension.zip SHA256SUMS.txt INSTALLATION.md RELEASE_NOTES.md
