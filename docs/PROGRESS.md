@@ -1,4 +1,9 @@
 # Development log
+## Windows preview verification
+The [unsigned 0.5.4 preview](https://github.com/Balalanca/sift/releases/tag/v0.5.4-preview) comes from public snapshot 79d2d83. [Windows packaging and release](https://github.com/Balalanca/sift/actions/runs/51232625947) and [source checks](https://github.com/Balalanca/sift/actions/runs/51232625911) passed. Local isolated upgrade from the pinned 0.2 payload verified 1,560 files and preserved an unrelated sentinel through removal. The Edge walkthrough confirmed all four tabs, chart selection, reload and persistence. The development branch adds singular wording for one remaining lookup and automated Atlas stress coverage.
+
+Offline experiments on one Windows machine imported 50,000 synthetic events in 1.77 seconds and identified 50,000 duplicates on reimport. Building the 6,000-title sample took 90.23 seconds initially and 2.68 seconds from cache. Selecting 15 from 5,000 synthetic vectors took a median 22 ms excluding embedding and networking. These measurements vary with the hardware and do not establish recommendation quality. Synthetic 320-pixel layouts with one to 55 subjects showed no overlapping parent circles or children outside their parents. HTTP 429 left the existing selection usable.
+
 ## 0.5.4 Atlas follow-up
 A live Edge walkthrough exposed truncated labels on small subjects and unused space in subjects without subtopics. Compact labels retain the complete accessible name and picker text. Focusing a subject with no children now plots its last six active months, including counts and month labels. The narrow-width fixture and offline preview passed with these changes. The live feed preserved its previous batch on a refused video check and showed new suggestions after a subsequent manual refresh.
 

@@ -15,8 +15,8 @@ The [0.5.0 Windows preview](https://github.com/Balalanca/sift/releases/tag/v0.5.
 
 **Remaining external acceptance work**
 
-1. Reload the installed unpacked extension after upgrading, verify the displayed version and follow [the private trial](COMPARISON.md). Check actual relevance, unfamiliar creators and repetition. Keep all personal history out of Git.
-2. Verify an actual Windows sign-in cycle with startup enabled and disabled, an upgrade from 0.2 and multiple Windows versions. Review distribution rights again before broader release.
+1. The unpacked 0.5.4 extension passed an Edge walkthrough after upgrade. Follow [the private trial](COMPARISON.md). Check actual relevance, unfamiliar creators and repetition. Keep all personal history out of Git.
+2. Verify an actual Windows sign-in cycle with startup enabled and disabled on multiple Windows versions. The isolated 0.2 payload upgrade and removal passed. Review distribution rights again before broader release.
 3. Keep the staging secret only in the provider. Recheck policies, quota, branding, retention and consent when changing the search flow. Check sustained traffic and shutdown. Respect Wikimedia denials.
 
 **Phase checkpoints**

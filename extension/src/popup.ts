@@ -648,7 +648,10 @@ function discovery() {
 	submit.disabled = state.remaining === 0;
 	details.append(
 		submit,
-		element("small", `  ${state.remaining} online lookups left today (UTC)`),
+		element(
+			"small",
+			`  ${state.remaining} online ${state.remaining === 1 ? "lookup" : "lookups"} left today (UTC)`,
+		),
 	);
 	tools.append(details);
 	for (const child of tools.querySelectorAll("details")) {
@@ -1074,7 +1077,7 @@ function personalRefresh(row: HTMLElement, local: HTMLButtonElement) {
 			? "Online limit reached. Resets at midnight UTC."
 			: seconds
 				? `Ready in ${seconds}s`
-				: `${state.remaining} online refills left today (UTC)`;
+				: `${state.remaining} online ${state.remaining === 1 ? "refill" : "refills"} left today (UTC)`;
 		if (seconds && state.remaining && find.isConnected)
 			setTimeout(countdown, 1000);
 	}

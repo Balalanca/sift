@@ -28,6 +28,7 @@ npm.cmd test
 node tests/worker.mjs
 node_modules/.bin/playwright.cmd install chromium --no-shell
 node tests/layout.mjs
+node tests/atlas-stress.mjs
 node tests/preview.mjs
 node tests/check-preview.mjs
 node tests/smoke.mjs

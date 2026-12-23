@@ -25,6 +25,7 @@ jobs:
       - run: node tests/worker.mjs
       - run: npx playwright install chromium --no-shell
       - run: node tests/layout.mjs
+      - run: node tests/atlas-stress.mjs
       - run: node tests/preview.mjs
       - run: node tests/check-preview.mjs
       - run: node tests/smoke.mjs
