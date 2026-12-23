@@ -2,6 +2,7 @@ import os
 import secrets
 import sqlite3
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import Lock
 
@@ -160,14 +161,23 @@ def create_app(path: Path) -> FastAPI:
             progress.update(stage="Reading history")
             with database(path) as db:
                 db.execute("BEGIN IMMEDIATE")
+                before = db.total_changes
                 counts = ingest(
                     db,
                     file.file,
                     lambda n: progress.update(stage=f"Read {n:,} entries"),
                 )
-                progress.update(stage="Learning interests")
                 seed(db)
-                rebuild(db, lambda stage: progress.update(stage=stage))
+                # A duplicate import writes only its import receipt. Rebuild on
+                # changed metadata, new rows or the next UTC day for recency.
+                unchanged = db.total_changes - before == 1
+                today = datetime.now(UTC).date().isoformat()
+                if (
+                    not unchanged
+                    or str(public_profile(db).get("created", ""))[:10] != today
+                ):
+                    progress.update(stage="Learning interests")
+                    rebuild(db, lambda stage: progress.update(stage=stage))
                 if not db.execute("SELECT 1 FROM impressions").fetchone():
                     refresh(db)
             return counts
@@ -194,7 +204,7 @@ def create_app(path: Path) -> FastAPI:
                 "INSERT OR IGNORE INTO candidates VALUES(?,?,?,'independent',?,?)",
                 [(v.id, v.title, v.creator, v.seconds, v.language) for v in items],
             )
-            if inserted.rowcount:
+            if inserted.rowcount and public_profile(db).get("version") != NEURAL:
                 rebuild(db)
         return {"received": len(items), "added": inserted.rowcount}
 

@@ -41,96 +41,98 @@ def choose(
         strongest = similarities.argmax(axis=1)
         best = similarities.max(axis=1)
         nearest = np.where(best >= (0.35 if neural else 0.12), strongest, -1)
-        buckets = []
-        reasons = []
+        quotas = targets(intensity)
+        groups = {name: i for i, name in enumerate(quotas)}
         creators = [v["creator"].strip().casefold() for v in pool]
-        base = np.zeros(len(pool))
-        for i, item in enumerate(pool):
-            topic = nearest[i]
-            familiar = creators[i] in known
-            gain = bias.get(item["id"], 0.0)
-            if topic < 0:
-                bucket = "new"
+        familiar = np.array([c in known for c in creators])
+        gains = np.array([bias.get(v["id"], 0.0) for v in pool])
+        exposure = np.array([min(4, exposures[c]) for c in creators])
+        base = (
+            best * (1 - 0.004 * intensity)
+            + np.clip(gains, -0.4, 0.4)
+            - 0.35 * familiar
+            - 0.08 * exposure
+        )
+        if preferred:
+            base -= 0.25 * np.array(
+                [
+                    bool(v.get("language")) and v["language"].lower() not in preferred
+                    for v in pool
+                ]
+            )
+
+        # The last slot holds neutral defaults for unmatched titles (nearest == -1).
+        strengths = np.array([t.get("strength", 0) for t in topics] + [0])
+        states = np.array([t["state"] for t in topics] + [""])[nearest]
+        base += np.minimum(0.1, 0.04 * np.log1p(strengths))[nearest]
+        base -= 0.1 * (states == "Temporary")
+        connects = (
+            np.count_nonzero(similarities >= (0.46 if neural else 0.28), axis=1) > 1
+        )
+        adjacent = connects | (best < (0.48 if neural else 0.28))
+        category = np.select(
+            [familiar, nearest < 0, states == "Dormant", adjacent],
+            [groups["familiar"], groups["new"], groups["dormant"], groups["adjacent"]],
+            default=groups["match"],
+        )
+
+        def explain(i: int) -> str:
+            # Generate text only for the selected titles.
+            index = nearest[i]
+            if gains[i] > 0.1:
+                reason = "Related to your feedback"
+            elif index < 0:
                 reason = "Explore a new subject" if topics else "Explore the catalogue"
             else:
-                t = topics[topic]
-                related = np.flatnonzero(similarities[i] >= (0.46 if neural else 0.28))
-                if t["state"] == "Dormant":
-                    bucket = "dormant"
-                    reason = "Revisit " + t["label"]
-                elif len(related) > 1:
-                    other = max(
-                        (j for j in related if j != topic),
-                        key=lambda j: similarities[i, j],
+                label = topics[index]["label"]
+                if states[i] == "Dormant":
+                    reason = "Revisit " + label
+                elif connects[i]:
+                    row = similarities[i].copy()
+                    row[index] = -np.inf
+                    reason = (
+                        "Connects " + label + " and " + topics[row.argmax()]["label"]
                     )
-                    bucket = "adjacent"
-                    reason = "Connects " + t["label"] + " and " + topics[other]["label"]
-                elif best[i] < (0.48 if neural else 0.28):
-                    bucket = "adjacent"
-                    reason = "Adjacent to " + t["label"]
+                elif adjacent[i]:
+                    reason = "Adjacent to " + label
                 else:
-                    bucket = "match"
-                    reason = "Related to " + t["label"]
-            if gain > 0.1:
-                reason = "Related to your feedback"
-            reasons.append(
-                reason + (" • Familiar creator" if familiar else " • New creator")
-            )
-            buckets.append("familiar" if familiar else bucket)
-            base[i] = (
-                best[i] * (1 - 0.004 * intensity)
-                + np.clip(gain, -0.4, 0.4)
-                - 0.35 * familiar
-                - 0.08 * min(4, exposures[creators[i]])
-            )
-            if (
-                preferred
-                and item.get("language")
-                and item["language"].lower() not in preferred
-            ):
-                base[i] -= 0.25
-            if topic >= 0:
-                # Flatten interest strength, cap the effect of short-lived bursts.
-                base[i] += min(0.1, 0.04 * np.log1p(topics[topic].get("strength", 0)))
-                if topics[topic]["state"] == "Temporary":
-                    base[i] -= 0.1
-        quotas = targets(intensity)
-        counts: Counter = Counter()
-        categories: Counter = Counter()
-        families: Counter = Counter()
+                    reason = "Related to " + label
+            return reason + (" • Familiar creator" if familiar[i] else " • New creator")
+
+        quota = np.array(list(quotas.values()))
+        creators_array = np.array(creators, dtype=object)
+        parent_ids: dict[str, int] = {}
+        parents = np.zeros(len(topics) + 1, dtype=int)
+        for k, t in enumerate(topics):
+            parent = t.get("parent")
+            if parent:
+                parents[k] = parent_ids.setdefault(parent, len(parent_ids) + 1)
+        # nearest=-1 indexes the final empty slot for unseen topics.
+        family = parents[nearest]
+        counts = np.zeros(len(topics) + 1, dtype=int)
+        families = np.zeros(len(parent_ids) + 1, dtype=int)
+        categories = np.zeros(len(groups), dtype=int)
         redundancy = np.zeros(len(pool))
         eligible = np.ones(len(pool), dtype=bool)
         chosen = []
-        used = set()
         for _ in range(15):
-            scores = base - 0.34 * redundancy
-            for i in np.flatnonzero(eligible).tolist():
-                group = buckets[i]
-                topic = nearest[i]
-                if (
-                    creators[i] in used
-                    or (group == "familiar" and categories[group] >= 1)
-                    or (topic >= 0 and counts[topic] >= 3)
-                    or redundancy[i] > 0.94
-                ):
-                    eligible[i] = False
-                    continue
-                if topic >= 0:
-                    scores[i] -= 0.15 * counts[topic]
-                    parent = topics[topic].get("parent")
-                    if parent:
-                        scores[i] -= 0.09 * families[parent]
-                if categories[group] < quotas[group]:
-                    scores[i] += 1.2
+            eligible &= (redundancy <= 0.94) & (counts[nearest] < 3)
             if not eligible.any():
                 break
-            j = int(np.where(eligible, scores, -np.inf).argmax())
-            chosen.append((pool[j]["id"], reasons[j]))
-            categories[buckets[j]] += 1
-            counts[nearest[j]] += 1
+            scores = base - 0.34 * redundancy
+            scores -= 0.15 * counts[nearest]
+            scores -= 0.09 * families[family]
+            scores += 1.2 * (categories[category] < quota[category])
+            scores[~eligible] = -np.inf
+            j = int(scores.argmax())
+            chosen.append((pool[j]["id"], explain(j)))
+            categories[category[j]] += 1
             if nearest[j] >= 0:
-                families[topics[nearest[j]].get("parent")] += 1
-            used.add(creators[j])
-            eligible[j] = False
+                counts[nearest[j]] += 1
+            if family[j]:
+                families[family[j]] += 1
+            eligible &= creators_array != creators[j]
+            if familiar[j]:
+                eligible &= category != groups["familiar"]
             redundancy = np.maximum(redundancy, vectors @ vectors[j])
     return chosen

@@ -134,7 +134,9 @@ def ingest(
         vid, stamp, title, creator = row
         db.execute(
             """INSERT INTO videos VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET
-  title=coalesce(nullif(excluded.title,''),title), creator=coalesce(nullif(excluded.creator,''),creator)""",
+  title=coalesce(nullif(excluded.title,''),title), creator=coalesce(nullif(excluded.creator,''),creator)
+  WHERE (excluded.title!='' AND excluded.title IS NOT title)
+     OR (excluded.creator!='' AND excluded.creator IS NOT creator)""",
             (vid, title, creator),
         )
         if db.execute(

@@ -42,6 +42,7 @@ class Action(Video):
 class Settings(BaseModel):
     exploration: int = Field(default=70, ge=0, le=100)
     shorts: bool = False
+    thumbnails: bool = True
     languages: str = Field(default="", max_length=200)
     suppress: str = Field(default="", max_length=500)
 

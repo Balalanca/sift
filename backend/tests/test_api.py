@@ -75,3 +75,36 @@ def test_filters(client):
     assert post("/refresh").json() == {"added": 1}
     assert post("/state").json()["feed"][0]["creator"] == "A"
     assert post("/settings", json={"exploration": 300}).status_code == 422
+
+
+def test_thumbnail_preference(client):
+    assert client.post("/state").json()["settings"]["thumbnails"]
+    assert client.post("/settings", json={"thumbnails": False}).is_success
+    assert not client.post("/state").json()["settings"]["thumbnails"]
+
+
+def test_reimport_reuses_model_but_updates_changed_metadata(client, monkeypatch):
+    from sift import api
+
+    original = api.rebuild
+    calls = []
+
+    def track(*args, **kwargs):
+        calls.append(True)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(api, "rebuild", track)
+    data = (Path(__file__).parents[2] / "fixtures/synthetic/views.json").read_bytes()
+
+    def upload(contents):
+        result = client.post("/import", files={"file": ("a.json", contents)})
+        assert result.is_success
+        return result.json()["added"]
+
+    assert upload(data) == 10
+    assert upload(data) == 0
+    assert len(calls) == 1
+    assert upload(data.replace(b"Ocean reef coral", b"Revised ocean title")) == 0
+    assert len(calls) == 2
+    assert "Revised ocean title" in client.post("/export").text
+    assert client.post("/state").json()["stats"]["events"] == 10

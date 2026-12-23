@@ -21,7 +21,7 @@ DATA = "https://www.wikidata.org/w/api.php"
 HN = "https://hn.algolia.com/api/v1/search_by_date"
 OEMBED = "https://www.youtube.com/oembed"
 HEADERS = {
-    "User-Agent": "SiftDiscovery/0.3 (desktop; interactive public catalogue lookup)"
+    "User-Agent": "SiftDiscovery/0.4 (desktop; interactive public catalogue lookup)"
 }
 MAX_RUNS = 8
 
@@ -169,7 +169,7 @@ def graph_terms(public: Public, topic: str) -> list[str]:
 
 
 def stories(
-    public: Public, topic: str, epoch: int | None = None
+    public: Public, topic: str, seen: set[str], epoch: int | None = None
 ) -> list[tuple[str, str, str]]:
     params = dict(
         query=("youtube.com " + topic).strip(),
@@ -181,7 +181,20 @@ def stories(
     )
     if epoch:
         params["numericFilters"] = f"created_at_i<{epoch}"
-    items = public.read(HN, **params).get("hits")
+    result: dict[str, tuple[str, str, str]] = {}
+    # Only request older pages when the current one cannot supply enough new IDs.
+    for page in range(3):
+        data = public.read(HN, **params, page=page)
+        for entry in parse_stories(data.get("hits")):
+            if entry[0] not in seen:
+                result.setdefault(entry[0], entry)
+        pages = data.get("nbPages")
+        if len(result) >= 18 or type(pages) is not int or page + 1 >= pages:
+            break
+    return list(result.values())
+
+
+def parse_stories(items: object) -> list[tuple[str, str, str]]:
     result: list[tuple[str, str, str]] = []
     if not isinstance(items, list):
         return result
@@ -242,25 +255,25 @@ def discover(
     progress("Looking for related subjects")
     terms = (graph_terms(public, topic) or expand(topic)) if request.graph else []
     progress("Checking public video links")
-    pools = []
-    if topic:
-        pools.append(stories(public, topic))
-    if terms:
-        pools.append(stories(public, rng.choice(terms[:8])))
-    # A random historical period prevents the newest page dominating the catalogue.
-    pools.append(
-        stories(public, "", int(time.time() // 86400 - rng.randint(1, 3650)) * 86400)
-    )
-    if not any(pools):
-        pools.append(stories(public, ""))
-    for pool in pools:
-        rng.shuffle(pool)
     seen = {
         row[0]
         for row in db.execute(
             "SELECT id FROM candidates UNION SELECT id FROM videos UNION SELECT video FROM actions WHERE active=1"
         )
     }
+    pools = []
+    queries = [topic] if topic else []
+    if terms:
+        queries.append(rng.choice(terms[:8]))
+    for query in dict.fromkeys(queries):
+        pools.append(stories(public, query, seen))
+    # Sample a historical period independently of the local profile.
+    epoch = int(time.time() // 86400 - rng.randint(1, 3650)) * 86400
+    pools.append(stories(public, "", seen, epoch))
+    if not any(pools):
+        pools.append(stories(public, "", seen))
+    for pool in pools:
+        rng.shuffle(pool)
     found: list[tuple[str, str, str, str]] = []
     for group in zip_longest(*pools):
         for entry in group:

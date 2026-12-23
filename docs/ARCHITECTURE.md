@@ -1,7 +1,7 @@
 # Architecture
 Chrome and Edge MV3 → authenticated loopback FastAPI → per-user SQLite → local CPU models. The extension requests a session credential with a POST from its pinned extension origin. Check Host and Origin on every private operation. Never expose a web CORS route. This protects against websites, not malicious local processes. Native messaging would remove the port but requires [host registration](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging) in both browsers and file transfer framing.
 
-Stream Takeout records into a single transaction. Compute the next model before committing so a failed update leaves the last usable snapshot. Separate independently described candidates from historical observations. A future Worker receives only bounded discovery queries and holds the developer secret. No discovery on popup open.
+Stream Takeout records into a single transaction. Compute the next model before committing so a failed update leaves the last usable snapshot. Same-day duplicate imports can reuse the model when history, titles, creators and starter catalogue remain unchanged. Separate independently described candidates from historical observations. The Worker receives bounded search queries and holds the developer secret. No discovery on popup open.
 
 The MV3 popup uses typed DOM components and an SVG force layout bundled with esbuild. A content script mounts a closed shadow root on YouTube. Only explicit controls send messages to the background worker. Loopback requests never originate in page scripts. The profile belongs to the Windows user and is shared between Chrome and Edge for that user.
 

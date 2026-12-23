@@ -135,3 +135,55 @@ def test_reservations(tmp_path):
         db.commit()
         reserve(db)
         assert db.execute("select attempts from usage").fetchone()[0] == 1
+
+
+def test_catalogue_expansion_after_exhaustion(tmp_path):
+    pages = []
+    checked = []
+
+    def serve(request):
+        if request.url.host == "hn.algolia.com":
+            params = request.url.params
+            page = int(params["page"])
+            if params["query"] != "youtube.com pottery":
+                return httpx.Response(200, json={"hits": []})
+            pages.append(page)
+            # Known IDs on page one, duplicates on page two and a full page of fresh work.
+            start = [0, 0, 20][page]
+            hits = [
+                dict(
+                    title=f"Pottery lesson {i}",
+                    url=f"https://youtu.be/v{i:010d}",
+                    objectID=str(i),
+                )
+                for i in range(start, start + 20)
+            ]
+            return httpx.Response(200, json={"nbPages": 99, "hits": hits})
+        vid = request.url.params["url"].split("=")[-1]
+        checked.append(vid)
+        return httpx.Response(200, json={"author_name": "Studio " + vid})
+
+    with (
+        database(tmp_path / "profile") as db,
+        httpx.Client(transport=httpx.MockTransport(serve)) as client,
+    ):
+        for i in range(20):
+            db.execute(
+                "INSERT INTO candidates VALUES(?,?,?,'independent',NULL,'')",
+                (f"v{i:010d}", f"Known {i}", f"Artist {i}"),
+            )
+        result = discover(
+            db, Search(topic="pottery"), client, lambda _: None, random.Random(1)
+        )
+        assert pages == [0, 1, 2]
+        assert result["found"] == len(set(checked)) == 18
+        assert result["requests"] == 22
+        assert all(int(v[1:]) >= 20 for v in checked)
+        assert db.execute("SELECT COUNT(*) FROM origin").fetchone()[0] == 18
+        assert (
+            discover(
+                db, Search(topic="pottery"), client, lambda _: None, random.Random(1)
+            )["found"]
+            == 2
+        )
+        assert pages == [0, 1, 2]

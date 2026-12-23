@@ -1,5 +1,10 @@
 # Evaluation
 
+## Constrained ranking after 0.4.0
+Run `experiments/selection_speed.py` with PYTHONPATH set to backend. This measures the selector alone with synthetic normalized 384-dimensional vectors, 48 interests, seed 217, one numerical thread, a warm-up and five timed calls. Median elapsed time on the development laptop was 7.54 ms for 150 candidates and 235.18 ms for 5,000 on the previous implementation. Vectorizing the constraints and formatting explanations only for selected titles gave 2.53 and 21.70 ms. A second run under concurrent test load gave 4.51 and 32.56 ms. Import, storage, text encoding and browser rendering are outside this timing.
+
+An additional local regression comparison against the implementation at 7d04307 matched all 120 ordered selections and their explanations on seeded inputs covering both similarity thresholds, repeated creators, exposure penalties, language preferences and empty profiles. These results measure implementation speed and consistency. They do not predict viewer satisfaction.
+
 ## 0.3 resource measurements
 
 experiments/stress.py generated 50,000 synthetic views and 12,500 distinct IDs. On the Windows development machine with other tests running, ingestion took 1.856 s. The first 6,000-title rebuild took 76.009 s wall and 271.812 CPU seconds, including .956 s from the clustering checkpoint through persistence. Ranking 15 took .174 s. The repeat import found all duplicates in 1.758 s and rebuilt in 1.232 s (1.219 CPU seconds). All 6,000 title vectors were cached. Median summary read took .246 ms on the second pass. Peak process working set reached 755,392,512 bytes. Private committed memory after the second pass was 1,363,701,760 bytes. This includes Python and native libraries and excludes the browser. Keep the separate tab open during long imports. There is still a meaningful memory cost on low RAM machines.

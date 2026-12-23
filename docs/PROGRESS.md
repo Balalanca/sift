@@ -1,4 +1,9 @@
 # Development log
+## Ranking, catalogue depth and repeat imports
+Vectorized the greedy ranking constraints and delayed explanations until selection. See EVALUATION.md for timings and parity. Manual community discovery now checks up to three pages per query when earlier results contain too few fresh IDs. The existing per-run request and time budgets remain in force. A synthetic exhausted catalogue found 18 fresh IDs on page three and reused cached pages to find the final two on the next pass.
+
+Same-day duplicate imports skip retraining when only an import receipt changes. A corrected title still rebuilds the model. The neural model can also accept new catalogue entries without refitting history. Added a stored thumbnail preference. All 26 Python tests, Ruff and mypy passed locally.
+
 ## After the 0.4.0 tag
 The development popup can open an empty YouTube search in a separate tab. Following a result there keeps the list available without persisting it. The form never puts the topic or consent in the URL. Corrected singular result and quota wording and the offline message. New tests exercise the standalone form and verify that the authenticated API rejects missing consent, unexpected data and non-boolean consent. Two engine instances sharing the same synthetic profile required only one registration. Local checks passed for 23 Python tests, 11 Node tests, Ruff, mypy, TypeScript and Biome. The separate tab is outside the tagged build.
 
