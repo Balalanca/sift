@@ -51,3 +51,13 @@ The 0.5 engine uses the staging gateway only on explicit YouTube search. Set ORI
 Provisioning allows three credentials per network address per Pacific day and up to 256 active credentials. REVOKED takes comma-separated credential digests. A single SQLite Durable Object serializes misses. Duplicate queries reuse a cached response. On exhaustion the gateway pauses upstream calls. Staging was tested with an empty client database and a public query. See DATA_SOURCES.md and extension/public/privacy.html for display and retention. Never use private topics for testing.
 
 Independent JSON catalogues contain 1–5000 objects with id (11-character YouTube identifier), title, creator and optional seconds and language. Use independently supplied metadata. Do not mix API responses into training data.
+
+## Distribution checks before a store build
+
+1. Confirm the publisher identity and the final extension ID for each browser. Compare the ID with the backend origin and the native host allowlist. Do not relax either to a wildcard. Keep the unpacked channel working during migration.
+2. Test the installer with sign-in enabled and disabled on clean Windows profiles. Check first launch from the toolbar, a second launch after idle expiry, an interrupted request, an in-place update and uninstall. Preserve history and unrelated files. Review any native host registration left behind.
+3. Review the nine extension files, permissions, notices, public privacy disclosure and independent data rights. Capture only synthetic screenshots. Verify that opening YouTube alone starts no learning or lookup.
+4. Sign the final executable and installer with the publisher's approved signing service. Keep signing credentials outside source and build artifacts. Verify the publisher and signature on clean machines, then regenerate checksums for the signed files.
+5. Keep updates manual until a signed update channel can authenticate the publisher, reject downgrades and recover from an interrupted install. Test extension and engine compatibility across adjacent versions before enabling independent updates.
+
+The unsigned preview has no store identity or automatic updater. Publishing a store listing or accepting publisher terms is separate from the GitHub prerelease.

@@ -1,10 +1,17 @@
 # Local models
-## 0.3
+## 0.6
+The slider allocates round-half-up(15 × percentage / 100) slots to exploration. It also changes the balance between near and distant candidates shortlisted from rotating fixed public queries. The selector leaves unfilled slots empty. If no candidate qualifies, the previous selection remains visible. Starter examples and first use with no profile or preferences have no personal reference frame.
+
+Familiar slots require a non-provisional match. The novelty gate uses unattenuated topic similarity below .35 for MiniLM or .12 for the lightweight fallback. It also excludes known creators, recent creator exposures, active feedback IDs and sufficiently similar titles. The neural path compares recent history and explicit signals individually. These are estimates based on metadata. Unseen synonyms, incidental words and sparse histories can produce errors. English filtering operates on titles and available tags.
+
+Atlas uses recent distinct-video strength with a 45-day half-life, a minimum visible radius and nested topics. User labels affect the map display only. Ranking uses a separate recency mixture with 30-day and 365-day half-lives, a 30-day impression cooldown and a single pick per creator in a batch.
+
+## Historical 0.3
 Use average-link agglomeration over cosine distances between prototypes to form broader groups. Cut at .69 for neural vectors and .86 for the text fallback. Limit edges to four nearest neighbours above .34 or .12 similarity respectively. Labels weight local TF-IDF by inverse square root of one plus global document frequency. Hash each group label to derive colour. Apply a small repeat penalty across the same group. A short burst on multiple titles spanning at most seven days, ending over a month ago, is Temporary until dormancy takes precedence. Penalize it by .1. When at least twelve language observations exist and there is no manual selection, penalize known candidate languages under 15% by .25. Counts and thresholds are heuristics.
 
 The deterministic SVG simulation uses bounded cells, repulsion, collision correction and attraction along links and within groups. For ≤160 prototypes, direct pairwise calculations keep the dependency footprint small. Average linkage supplies a reproducible hierarchy without an embedding projection or stochastic graph partition. Reordering prototypes or changing the dominant label can still move or recolour cells. The timeline includes up to 24 active months of modelled history and excludes gaps.
 
-## 0.2
+## Historical 0.2
 The Windows preview bundles [multilingual MiniLM](https://huggingface.co/sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2/tree/e8f8c211226b894fcb81acc59f3b34ba3efd5f42) with a pinned quantized ONNX file and tokenizer. Check both lengths and SHA-256 digests before loading. Run CPU inference on batches of 32 with a 128-token cap. Masked mean pooling and normalization produce 384-dimensional vectors. Reuse matching local vectors across imports. Missing model files select the lightweight path.
 
 Use all observations for time weighting. Above 6,000 distinct usable titles, keep the 1,500 most recently viewed plus 4,500 evenly spaced titles from the remaining recency order. This limits initialization cost and may miss rare interests. The distribution of support in the Atlas reflects the sample. Neural clustering uses cosine .48 as a compromise between separation and retrieval on the diagnostic below. A .35 cutoff for adjacent recommendations avoids some weak associations, including a false match between food and ceramics in a development fixture. These thresholds still require out-of-sample review.

@@ -1,4 +1,12 @@
 # Development log
+## 0.6 public preview
+The [unsigned release](https://github.com/Balalanca/sift/releases/tag/v0.6.0-preview) uses public commit 5c48079. [Source tests](https://github.com/Balalanca/sift/actions/runs/51395353268) and the [Windows build, install and removal checks](https://github.com/Balalanca/sift/actions/runs/51395353309) passed. GitHub reported matching digests for all five files listed in SHA256SUMS. The final local build matched all 1,561 installed files. Local and hosted builds are separate.
+
+## 0.6 follow-up checks
+Edge relaunched a windowless engine after idle shutdown and showed the local refresh control in both views. The 50,000-event synthetic benchmark imported in 0.823 s, identified all duplicates in 3.338 s and built the 6,000-title sample in 70.831 s initially and 4.342 s from cache. Timings are single-machine observations during other build activity.
+
+A small synthetic MiniLM probe used chess history, negative pottery feedback, known-creator material and unrelated titles. The observed familiar/unfamiliar counts were 7/0, 7/8 and 0/15 at 0%, 50% and 100%. No rejected-topic or known-creator example appeared. This controlled probe does not predict personal satisfaction.
+
 ## 0.6 installed verification
 The Windows build from public snapshot 2c70263 passed both hosted workflows. A local disposable upgrade and removal verified 1,561 file hashes and preserved an unrelated file. The packaged synthetic Chromium workflow passed. On one Windows 11 machine the automatic launch probe reached health in 937 ms and exited 120.2 seconds after its last request. The installed Edge walkthrough verified automatic startup without a launcher window, Full view, four sections and Atlas rebuilding. Startup remained enabled and the profile hash matched immediately after installation.
 
