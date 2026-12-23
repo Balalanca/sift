@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright";
+
+const root = await mkdtemp(join(tmpdir(), "sift-test-"));
+const bundled = process.env.SIFT_BUNDLE;
+const ext = resolve(bundled ? join(bundled, "extension") : "extension/dist");
+const health = async () =>
+	fetch("http://127.0.0.1:49321/health", {
+		signal: AbortSignal.timeout(1000),
+	}).then(
+		(r) => r.ok,
+		() => false,
+	);
+if (await health())
+	throw Error("Stop the existing engine before the smoke test");
+const engine = spawn(
+	bundled
+		? resolve(bundled, "Sift.exe")
+		: process.env.PYTHON || resolve(".venv/Scripts/python.exe"),
+	bundled
+		? process.env.SIFT_TEST_LAUNCHER
+			? []
+			: ["--smoke"]
+		: ["-m", "sift"],
+	{
+		cwd: "backend",
+		env: { ...process.env, LOCALAPPDATA: root },
+		windowsHide: true,
+	},
+);
+let context;
+try {
+	engine.stderr.on("data", (data) =>
+		console.error(data.toString().slice(-800)),
+	);
+	const deadline = Date.now() + 30000;
+	while (!(await health())) {
+		if (engine.exitCode !== null || Date.now() > deadline)
+			throw Error("Isolated test engine failed");
+		await new Promise((resolve) => setTimeout(resolve, 300));
+	}
+	context = await chromium.launchPersistentContext("", {
+		channel: process.env.SIFT_BROWSER || "chromium",
+		executablePath: process.env.SIFT_TEST_BROWSER_PATH,
+		headless: true,
+		args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
+		viewport: { width: 400, height: 600 },
+	});
+	const page = await context.newPage();
+	page.on("pageerror", (err) => console.error(err.message));
+	page.on("response", (r) => {
+		if (r.url().includes("127.0.0.1")) console.log(r.status(), r.url());
+	});
+	await page.route("https://**/*", (route) => route.abort());
+	await page.goto(
+		"chrome-extension://aclfadmiahemgelnmdbjdpbipdnceiap/popup.html",
+	);
+	await mkdir("artifacts", { recursive: true });
+	await page.locator("input[type=file]").waitFor({ timeout: 8000 });
+	await page.screenshot({ path: "artifacts/welcome.png" });
+	await page
+		.locator("input[type=file]")
+		.setInputFiles("fixtures/synthetic/views.json");
+	const cards = page.locator("article a");
+	await cards.first().waitFor({ timeout: 60000 });
+	const first = await cards.first().getAttribute("href");
+	assert.equal(await cards.count(), 15);
+	await page.getByText("Save", { exact: true }).first().click();
+	await page.getByText("Remove", { exact: true }).waitFor();
+	const reload = performance.now();
+	await page.reload();
+	await cards.first().waitFor();
+	console.log(
+		"reload to visible cards ms",
+		Math.round(performance.now() - reload),
+	);
+	assert.equal(await cards.first().getAttribute("href"), first);
+	await page.getByText("Atlas", { exact: true }).click();
+	await page.locator(".map circle").first().waitFor();
+	await page.getByLabel("Focus an interest").selectOption("0");
+	await page.locator(".trend span").first().waitFor();
+	await page.getByLabel("Focus an interest").selectOption("");
+	await page.screenshot({ path: "artifacts/atlas.png" });
+	await page.getByText("Watchlist", { exact: true }).click();
+	assert.equal(await cards.count(), 1);
+	await page.getByText("Settings", { exact: true }).click();
+	await page.getByText("Run local replay").click();
+	await page.getByText(/Import at least 30/).waitFor();
+	if (bundled)
+		assert.match(await page.locator("main").textContent(), /MiniLM-int8/);
+	await page.getByText("Discover", { exact: true }).click();
+	await page.locator("summary").click();
+	await page
+		.locator('input[aria-label="Topic to share with public search"]')
+		.fill("Pottery");
+	if (bundled) {
+		await page.getByText("Suggest topics offline").click();
+		await page.getByText("porcelain", { exact: true }).waitFor();
+	}
+	assert.equal(
+		await page.locator("details input[type=checkbox]").isChecked(),
+		false,
+	);
+	await page.locator("summary").click();
+	// Exercise the real isolated content script and service worker against local HTML.
+	const video = await context.newPage();
+	await video.route("**/*", (route) =>
+		route.fulfill({
+			contentType: "text/html",
+			body: '<body><script>setTimeout(()=>document.body.innerHTML=`<ytd-watch-metadata><div id="title"><h1>Synthetic sample</h1></div><div id="owner"><div id="channel-name"><a>Sample studio</a></div></div></ytd-watch-metadata>`,250)</script></body>',
+		}),
+	);
+	await video.goto(first);
+	await video.locator("#sift-feedback").waitFor();
+	await video.keyboard.press("Tab");
+	await video.keyboard.press("Tab");
+	await video.keyboard.press("Enter");
+	await page.waitForFunction(
+		async () => {
+			const post = async (path, token = "") =>
+				(
+					await fetch(`http://127.0.0.1:49321/${path}`, {
+						method: "POST",
+						body: "{}",
+						headers: { Authorization: `Bearer ${token}` },
+					})
+				).json();
+			return (
+				(await post("state", (await post("session")).token)).feed.length === 14
+			);
+		},
+		null,
+		{ timeout: 15000, polling: 300 },
+	);
+	await page.reload();
+	await cards.first().waitFor();
+	await page.getByText("Settings", { exact: true }).click();
+	await page.getByText("Recent feedback").click();
+	await page
+		.locator("details p")
+		.filter({ hasText: "reject" })
+		.getByText("Undo")
+		.click();
+	await page.getByText("Undone", { exact: true }).waitFor();
+	const download = page.waitForEvent("download");
+	await page.getByText("Export", { exact: true }).click();
+	const artifact = await download;
+	const exported = JSON.parse(
+		await (await import("node:fs/promises")).readFile(
+			await artifact.path(),
+			"utf8",
+		),
+	);
+	assert.equal(exported.events.length, 10);
+	assert.equal(
+		exported.actions.filter((a) => a.kind === "reject" && a.active === 1)
+			.length,
+		0,
+	);
+	assert.equal(exported.public_cache, undefined);
+	await page.getByText("Private export prepared").waitFor();
+	page.once("dialog", (dialog) => dialog.accept());
+	await page.getByText("Delete data").click();
+	await page.getByText("Local data deleted").waitFor();
+	await page.reload();
+	await page.locator("input[type=file]").waitFor();
+	assert.equal(await cards.count(), 0);
+	console.log(
+		process.env.SIFT_TEST_BROWSER_PATH
+			? "Chrome for Testing"
+			: process.env.SIFT_BROWSER || "Chromium",
+		"smoke passed",
+	);
+} finally {
+	await context?.close();
+	if (engine.exitCode === null) {
+		const done = once(engine, "exit");
+		engine.kill();
+		await done;
+	}
+}

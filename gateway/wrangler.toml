@@ -1,0 +1,12 @@
+name = "sift-discovery"
+main = "src/index.ts"
+compatibility_date = "2026-01-15"
+workers_dev = false
+[observability]
+enabled = false
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "Budget"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Budget"]

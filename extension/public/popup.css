@@ -1,0 +1,272 @@
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+	width: 400px;
+	background: #f6f7f1;
+	color: #16382e;
+	font:
+		14px / 1.45 "Segoe UI",
+		sans-serif;
+}
+header,
+nav,
+.row,
+.brand {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+header,
+nav {
+	background: #123d32;
+	color: #fff;
+	padding: 14px 18px 4px;
+}
+.brand {
+	font:
+		bold 27px Georgia,
+		serif;
+	letter-spacing: -1px;
+	gap: 10px;
+}
+nav {
+	padding: 9px 13px 0;
+}
+button,
+input,
+select {
+	font: inherit;
+	accent-color: #147451;
+}
+button,
+select {
+	background: #e2eee4;
+	color: #154332;
+	border: 0;
+	border-radius: 9px;
+	font-weight: 600;
+	cursor: pointer;
+	padding: 8px 11px;
+	font-size: 13px;
+}
+nav button {
+	background: none;
+	color: #c7ded5;
+	padding: 11px 9px;
+	border-radius: 0;
+	border-bottom: 3px solid transparent;
+}
+
+button:hover,
+select:hover {
+	background: #c5ebcb;
+}
+button:active {
+	transform: translateY(1px);
+}
+:focus-visible {
+	outline: 3px solid #ef9440;
+	outline-offset: 1px;
+}
+button:disabled {
+	opacity: 0.55;
+	cursor: wait;
+}
+nav button:hover,
+nav button[aria-current="true"] {
+	background: none;
+	color: #beffbd;
+	border-color: currentColor;
+}
+main {
+	padding: 16px;
+	min-height: 290px;
+}
+h1 {
+	font:
+		normal 28px / 1.15 Georgia,
+		serif;
+	margin: 5px 0 12px;
+	letter-spacing: -0.7px;
+}
+h2 {
+	font-size: 16px;
+	margin: 6px 0;
+}
+p,
+small {
+	color: #49665d;
+}
+header small {
+	color: #d5f7df;
+}
+
+article,
+section {
+	background: white;
+	border: 1px solid #dfe7dd;
+	border-radius: 16px;
+	padding: 13px;
+	margin: 12px 0;
+}
+a {
+	color: #104937;
+	font-weight: 650;
+	text-decoration: none;
+}
+a:hover {
+	text-decoration: underline;
+}
+a.video {
+	display: grid;
+	grid-template-columns: 128px auto;
+	gap: 12px;
+	overflow-wrap: anywhere;
+}
+img {
+	background: #d7e5df;
+	object-fit: cover;
+	border-radius: 8px;
+}
+article small {
+	display: block;
+	font-weight: 400;
+	margin: 4px 0;
+}
+article p {
+	font-size: 12px;
+	color: #206247;
+}
+.primary {
+	background: #196747;
+	color: white;
+}
+.primary:hover {
+	background: #105038;
+}
+.danger {
+	background: #fbe6df;
+	color: #892f11;
+}
+label {
+	display: block;
+	margin: 10px 0;
+}
+input[type="range"] {
+	width: 100%;
+}
+input[type="text"],
+input[type="file"] {
+	padding: 9px;
+	border-radius: 8px;
+	background: #fff;
+	border: 1px solid #cad9d2;
+	width: 100%;
+	margin-top: 5px;
+}
+input::file-selector-button {
+	border: 0;
+	background: #def1dd;
+	padding: 7px;
+	cursor: pointer;
+}
+#notice:not(:empty) {
+	padding: 10px 16px;
+	background: #ffedc5;
+	color: #563e13;
+}
+.map {
+	width: 100%;
+	height: 315px;
+	background: #102f2b;
+	border-radius: 18px;
+	touch-action: none;
+	cursor: grab;
+}
+.map circle {
+	cursor: pointer;
+	transition: opacity 0.2s;
+}
+.map circle:hover,
+.map circle:focus {
+	stroke: white;
+	stroke-width: 2;
+}
+.map text {
+	pointer-events: none;
+	fill: white;
+	font-size: 11px;
+	paint-order: stroke;
+	stroke: #10372e;
+	stroke-width: 3;
+}
+.hero {
+	padding: 20px;
+	background: linear-gradient(135deg, #dcf4d8, #edf1da);
+	border-radius: 18px;
+	margin-bottom: 16px;
+}
+.hero p {
+	max-width: 290px;
+}
+.hero svg {
+	display: block;
+	margin-bottom: 15px;
+}
+@media (prefers-reduced-motion: reduce) {
+	* {
+		transition: none;
+	}
+}
+details {
+	background: #e4efe3;
+	border-radius: 12px;
+	padding: 10px 12px;
+	margin: 10px 0;
+}
+summary {
+	font-weight: 650;
+	cursor: pointer;
+}
+.suggestions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	margin-top: 8px;
+}
+details .suggestions button {
+	background: white;
+	padding: 5px 8px;
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+article > a:not(.video) {
+	font-size: 12px;
+	display: inline-block;
+	margin-bottom: 8px;
+}
+#notice button {
+	margin-left: 8px;
+}
+.trend {
+	display: flex;
+	align-items: end;
+	gap: 3px;
+}
+.trend span {
+	background: #207354;
+	width: 12px;
+	border-radius: 3px;
+}
+select[aria-label="Focus an interest"] {
+	width: 100%;
+	margin-bottom: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.map circle {
+		transition: none;
+	}
+}

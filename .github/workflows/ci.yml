@@ -1,0 +1,29 @@
+name: Check Sift
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: python -m pip install -r backend/requirements.lock
+      - run: ruff format --check backend experiments scripts packaging
+      - run: ruff check backend experiments scripts packaging
+      - run: mypy --config-file backend/pyproject.toml backend/sift
+      - run: python -m pytest backend
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: node tests/worker.mjs
+      - run: npx playwright install chromium --no-shell
+      - run: node tests/smoke.mjs
+        env:
+          PYTHON: python

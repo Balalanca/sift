@@ -1,0 +1,56 @@
+# Development log
+## 0.3 Windows verification
+Repaired the missing PyInstaller invocation in build.ps1. Built the engine from source and ran packaging with -ReuseEngine. The portable ZIP passed integrity checks and all 1,557 files matched the staging directory. Tested a separate NSIS build with registry, shortcut and startup operations disabled both in an empty directory and over the verified 0.2.0 portable contents. Each install matched all 1,557 files. Both removals preserved an unrelated sentinel. These tests do not exercise the production installer on a clean Windows profile.
+
+Chromium with the regular launcher, Edge and Chrome for Testing with the bundled engine passed the extracted workflow including import, 15 cards, persistence, watchlist, Atlas focus, local replay guard, offline topic expansion, delayed YouTube fixture, explicit rejection, undo after reload, private export and deletion. An empty packaged engine in --smoke mode consumed .03125 CPU seconds over 20 idle seconds with a 69,214,208 byte working set after a six-second startup interval. Model use substantially increases memory. See EVALUATION.md. PyInstaller warned about sklearn.utils._heap, tzdata and scipy.special._cdflib. The paths tested here worked.
+
+Local unsigned artifacts in ignored artifacts/ with verified SHA-256
+
+* Sift-0.3.0-Setup.exe — 933ad29fbba946de3a09d074333c708b54b5e741f3e62b9f089c874a19cb358e
+* Sift-0.3.0.zip — 099ef6971627eb2ec919b3fb6e75fc712c80b59fce05a60804d959fce1c611d8
+* Sift-0.3.0-extension.zip — 9bc5a243ad7fbf2683e951109f0898c5ec42ea2608c892ebf06dc1f09b864ab4
+
+The extension files match the portable build. SHA256SUMS.txt includes the release and installation notes. The hosted preview workflow has not run. No remote, release publication, real account sign-in or changes to Windows startup settings. ROADMAP.md tracks external acceptance.
+
+## 0.3 engine, extension and evaluation
+Implemented offline WordNet expansion (82,115 noun concepts), a model hierarchy, distinctiveness weighting, temporary interests, family diversity and inferred language penalties. Atlas now supports keyboard navigation, focus by name and monthly detail. Added a persistent import tab option, private replay, feedback after impression counts and guarded recent undo. See EVALUATION.md for the two chronological MovieLens splits, uncertainty and overlap limits. The largest split retained 358 profiles. No statistically clear NDCG advantage for the prototype variants over the mean. The synthetic diversity comparison reproduced the previous results.
+
+A signed-out public YouTube watch page initially lacked controls due to a late header. Bounded retries fixed it in the observed page, with one control and creator text. Media was blocked and no votes submitted. The isolated browser test now delays the header and submits synthetic feedback. Miniflare running workerd and SQLite exposed unsupported redirect handling. Manual redirect mode and rejection of non-success statuses passed the three-client test with a single mocked upstream request. No live credentials, cloud deployment or history imports.
+
+Twenty-one pytest tests passed with the encoder, including snapshot migration and invalid summary recovery. Without weights, 20 passed and one neural-specific test skipped. Nine Node tests passed. TypeScript, mypy, Biome and source Chromium smoke passed.
+
+## 0.2 Windows preview
+Built the per-user NSIS installer and portable ZIP. Archive integrity passed and the verified extraction ran the normal launcher with isolated synthetic data. Edge, Chromium and Chrome for Testing 159 completed the packaged workflow. The smoke test checks MiniLM detection, import, persistence, watchlist, Atlas, public-search controls and feedback via fixture markup. Regular Chrome rejects automated unpacked loading as [documented by Chromium](https://groups.google.com/a/chromium.org/g/chromium-extensions/c/1-g8EFx2BBY). The ZIP's extension files matched the built output. The only PEM was certifi's public CA bundle.
+
+Local artifacts and SHA-256 digests
+
+* Sift-0.2.0-Setup.exe (170,425,861 bytes) — b4240630dfb1e323a41508bfe2dec77c0ff1a4ffb91b4d964cf5f92f4608e232
+* Sift-0.2.0.zip (170,962,266 bytes) — 37b858be1887f3d7b75a4bbc1f679dce519db3a6f44ffde8394fd8a3e4073001
+
+Unsigned local builds. The installer compiled but was not run on the owner's machine. The manual preview workflow is prepared for a fresh GitHub runner. No remote configured. Clean install, upgrade, startup and removal are unverified. PyInstaller still warned about sklearn.utils._heap, tzdata and scipy.special._cdflib. Tested paths passed. No startup or browser settings changed on the host. See ROADMAP.md for outstanding validation.
+
+## 0.2 application and experiments
+The popup adds deliberate community lookup, reviewed topic suggestions, watchlist availability checks and local outcome counts. The Atlas responds to explicit preferences. Chromium and installed Microsoft Edge both passed isolated packaged smoke tests, including MiniLM detection. Branded Chrome blocked the command-line loading flag. Use the documented manual developer-mode path. Real YouTube and manual Chrome still require checks. Node passed nine tests, including a separate cooldown test independent of concurrent request order.
+
+Evaluated encoders, clustering, discovery controls, stable and drifting bandits, and large imports. The default slider raised unfamiliar creator representation from .691 to .933 in a synthetic comparison while familiar topic share fell from .924 to .630. These numbers do not establish satisfaction. No bandit shipped.
+
+## 0.2 engine and discovery
+Implemented schema v2, bounded history sampling, verified multilingual ONNX inference with a local vector cache and a lightweight fallback, reversible feedback prototypes, summary reads, constrained reranking and explicit online discovery. Added an opt-in Wikipedia and Wikidata adapter and local quota checks. A live community search for guitar found 18 items and produced 15 distinct creators in the batch. A separate coral reef search stopped after two successes on an upstream error. Wikimedia returned 403 in follow-up requests. The graph path has fixture coverage only. No private histories were used.
+
+Gateway credentials are generated server-side with issuance limits and revocation. Search results stay in a separate transient view. The deployment remains disabled pending staging, credential provisioning and policy review. Gateway and upstream tests use mocks. Python passed 17 tests locally with weights. A separate earlier run of the then-current 14 tests without weights had 13 passes and one model-specific skip. The 50,000-event import and multilingual comparison are in EVALUATION.md. Developer build scripts fetch only pinned public weights into ignored storage.
+
+## 0.1 archive
+## Local engine
+Started from an empty Windows repository. Saved the complete specification. Built a transactional SQLite importer, loopback API, experimental LSA profile, replay and ranking with a small local catalogue. Seven backend tests passed on Python 3.13.5. Ruff and mypy passed. Starlette warns about the test client's legacy httpx transport. Real Takeout validation, richer discovery, interface integration and packaging remain open.
+
+## Extension and quota prototype
+Integrated the four-tab popup, force-directed Atlas, import and privacy controls, settings, watchlist, manual refresh and explicit YouTube feedback. Added superseded-action restoration, separate unblocking and a character n-gram feedback index for off-catalogue titles. Local catalogue JSON can extend the 15 starter videos. No automatic external discovery. Built a disabled Worker prototype with a daily global reservation ledger. CI is configured but has not run on GitHub.
+
+Seven pytest tests and six Node tests passed. Ruff, mypy, tsc, Biome, npm audit and pip check passed locally. The source Chromium smoke test loaded the built MV3 extension in an isolated profile, imported synthetic JSON over real loopback, checked 15 cards, saved and reloaded a video, rendered the Atlas and submitted a rejection through a local YouTube markup fixture. This does not cover live YouTube layout changes, real histories or Edge.
+
+Current gaps include repeated full snapshot reads on popup state changes, large-history memory profiling, more archive translations, robust creator IDs and unavailable-video checks. Language estimates are diagnostic. Only manual language preferences filter results. Feedback changes ranking, not yet historical cluster geometry. No Wikipedia/Wikidata provider, adaptive bandit, shared provisioning, live YouTube API or credential configuration. Follow docs/ROADMAP.md for next steps.
+
+## Portable Windows preview
+Built an unsigned x64 preview with PyInstaller 6.22.3 and a Tk launcher. The ZIP is in ignored artifacts/Sift-preview.zip (70,940,443 bytes). SHA256 4A9E0A8CC9FD6674078D6FDF8F78AEC24536E040619F6E3793E6255C7CA48444. Verified archive integrity and reran the Chromium smoke test with both the bundled engine and the normal launcher from a fresh extraction on the development Windows 11 machine. No autostart setting was changed. To test the launcher set SIFT_BUNDLE to the extracted Sift directory and SIFT_TEST_LAUNCHER to 1.
+
+PyInstaller warned about hidden imports sklearn.utils._heap, tzdata and scipy.special._cdflib. The tested path succeeded. Review before broader release, including third-party notices, startup toggling, shutdown, Windows 10 and 11 clean machines, upgrades, uninstallation and distribution. No installer, signed release or Git remote yet. Startup is opt-in in this preview.

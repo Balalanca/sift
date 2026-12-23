@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { JSDOM } from "jsdom";
+
+const read = (file) => readFileSync(`extension/dist/${file}`, "utf8");
+const tick = () => new Promise((r) => setTimeout(r, 15));
+function popup() {
+	const { window } = new JSDOM(read("popup.html"), {
+		runScripts: "outside-only",
+	});
+	window.Headers = Headers;
+	window.scrollTo = () => {};
+	return window;
+}
+test("manifest identity matches service", () => {
+	const m = JSON.parse(read("manifest.json"));
+	const id = createHash("sha256")
+		.update(Buffer.from(m.key, "base64"))
+		.digest("hex")
+		.slice(0, 32)
+		.replace(/./g, (x) => String.fromCharCode(97 + parseInt(x, 16)));
+	assert.ok(readFileSync("backend/sift/api.py", "utf8").includes(id));
+	assert.equal(m.permissions, undefined);
+});
+test("navigation, Atlas, safe titles, feedback and no automatic refresh", async () => {
+	const w = popup();
+	const calls = [];
+	const state = {
+		stats: { events: 1 },
+		settings: { exploration: 70 },
+		feed: [{ id: "abcdefghijk", title: "<b>unsafe</b>", creator: "Studio" }],
+		interests: [
+			{
+				label: "Art",
+				strength: 1,
+				state: "Established",
+				support: 2,
+				links: [],
+			},
+		],
+		saved: [],
+		blocks: [],
+		languages: {},
+	};
+	w.fetch = async (url) => {
+		const route = url.split("/").pop();
+		calls.push(route);
+		return Response.json(route === "session" ? { token: "testing" } : state);
+	};
+	w.eval(read("popup.js"));
+	await tick();
+	const d = w.document;
+	assert.deepEqual(calls, ["session", "state"]);
+	assert.ok(d.querySelector("article a"));
+	assert.equal(d.querySelector("article b"), null);
+	d.querySelector("article button").click();
+	await tick();
+	assert.ok(calls.includes("action"));
+	const tabs = d.querySelectorAll("nav button");
+	tabs[1].click();
+	assert.ok(d.querySelector(".map circle"));
+	tabs[2].click();
+	assert.match(d.body.textContent, /Save a discovery/);
+	tabs[3].click();
+	assert.ok(d.querySelector("input[type=file]"));
+	w.close();
+});
+test("offline recovery prompt", async () => {
+	const w = popup();
+	w.fetch = async () => {
+		throw new w.TypeError();
+	};
+	w.eval(read("popup.js"));
+	await tick();
+	assert.match(w.document.body.textContent, /Retry/);
+	w.close();
+});
+test("YouTube single page navigation without passive messages", () => {
+	const { window: w } = new JSDOM(
+		'<ytd-watch-metadata><div id="title"></div></ytd-watch-metadata>',
+		{
+			url: "https://www.youtube.com/watch?v=abcdefghijk",
+			runScripts: "outside-only",
+		},
+	);
+	w.eval(read("content.js"));
+	const navigate = () =>
+		w.document.dispatchEvent(new w.Event("yt-navigate-finish"));
+	navigate();
+	assert.equal(w.document.querySelectorAll("#sift-feedback").length, 1);
+	w.history.pushState({}, "", "/watch?v=12345678901");
+	navigate();
+	assert.equal(
+		w.document.querySelector("#sift-feedback").dataset.id,
+		"12345678901",
+	);
+	w.history.pushState({}, "", "/");
+	navigate();
+	assert.equal(w.document.querySelector("#sift-feedback"), null);
+	w.close();
+});

@@ -1,0 +1,34 @@
+# Sift
+**Less noise. Better discoveries.**
+
+Sift is a local-first YouTube discovery experiment for Windows. It learns separate interests from a Google Takeout export and suggests a finite selection of videos. The question is whether more unfamiliar subjects and creators can surface without losing relevance.
+
+[Preview instructions](docs/INSTALLATION.md) · [Developer setup](docs/DEVELOPER_SETUP.md) · [Progress](docs/PROGRESS.md) · [Roadmap](docs/ROADMAP.md)
+
+<img src="docs/welcome.png" alt="Sift starter collection and Takeout import" width="320"> <img src="docs/atlas.png" alt="Atlas of a synthetic profile" width="320">
+
+## What works locally
+
+* Import JSON watch history or a supported Takeout ZIP. Repeat imports merge events.
+* Explore an Atlas of related interests and their monthly activity. Save, rate, undo or block directly from the popup. The YouTube integration uses explicit feedback only.
+* Rank the starter collection, import independent JSON catalogues or choose **Find more videos online** to search community submissions. It uses public links and verifies creator metadata with YouTube. The optional YouTube Data API gateway is disconnected.
+* Suggest topics offline with WordNet. Review recent feedback, run a private chronological replay and export or delete the local profile. No browser history permissions. No accounts. Thumbnail requests go directly to YouTube.
+
+```mermaid
+flowchart LR
+  A[Takeout] --> B[MV3 extension]
+  B <-->|Loopback| C[FastAPI]
+  C <--> D[(SQLite)]
+  C --> E[Local latent vectors]
+  E --> F[Interest prototypes]
+  F --> G[Discovery ranking]
+  H[Independent catalogues] --> G
+  I[Manual community search] --> H
+  G --> C
+```
+
+[Multilingual retrieval experiments](docs/EVALUATION.md) measured .928 mean recall@4 for the selected MiniLM prototypes and .258 for LSA on the same small synthetic diagnostic. These development labels cannot predict viewer satisfaction. The portable and installer previews include the CPU encoder. See [model notes](docs/ML_METHODOLOGY.md), [source constraints](docs/DATA_SOURCES.md) and [full specification](docs/PROJECT_SPECIFICATION.md).
+
+[Chronological evaluation](docs/EVALUATION.md) on 358 eligible MovieLens profiles found no clear gain in ranking quality from adding time decay. This independent movie benchmark does not measure video satisfaction. Use the [local comparison guide](docs/COMPARISON.md) to evaluate actual discoveries without sharing history.
+
+[Windows release notes](docs/RELEASE_NOTES.md) · Development preview only. No public release or hosted service.

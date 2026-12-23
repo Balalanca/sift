@@ -1,0 +1,324 @@
+import os
+import secrets
+import sqlite3
+import zipfile
+from pathlib import Path
+from threading import Lock
+
+import httpx
+import ijson
+from fastapi import Body, FastAPI, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
+
+from . import concepts, gateway
+from .db import database
+from .discovery import MAX_RUNS, Public, Search, discover, metadata, reserve
+from .evaluation import replay
+from .model import NEURAL, public_profile, rebuild, summarize
+from .ranking import Action, Settings, Video, available, record, refresh, seed, settings
+from .takeout import LIMIT, ingest
+
+ORIGIN = "chrome-extension://aclfadmiahemgelnmdbjdpbipdnceiap"
+HOST = "127.0.0.1:49321"
+TABLES = (
+    "events",
+    "videos",
+    "imports",
+    "snapshot",
+    "impressions",
+    "origin",
+    "checks",
+    "candidates",
+    "actions",
+    "preferences",
+)
+
+
+def create_app(path: Path) -> FastAPI:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    token = secrets.token_urlsafe(32)
+    lock = Lock()
+    progress = {"stage": "Idle"}
+
+    @app.exception_handler(sqlite3.OperationalError)
+    async def busy(request: Request, error: sqlite3.OperationalError):
+        return JSONResponse(
+            {
+                "detail": "Local storage is busy or unavailable. Check disk space and try again."
+            },
+            503,
+        )
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        headers = request.headers
+        route = request.url.path
+        if headers.get("host") != HOST:
+            return JSONResponse({}, 403)
+        if route != "/health":
+            if headers.get("origin") != ORIGIN:
+                return JSONResponse({}, 403)
+            if route != "/session" and not secrets.compare_digest(
+                headers.get("authorization", "").encode(), f"Bearer {token}".encode()
+            ):
+                return JSONResponse({}, 401)
+            size = headers.get("content-length", "")
+            if (
+                not size.isdecimal()
+                or len(size) > 10
+                or int(size) > (LIMIT + 65536 if route == "/import" else 4_000_000)
+            ):
+                return JSONResponse({}, 413)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok", "version": "0.3.0"}
+
+    @app.post("/session")
+    def session():
+        return {"token": token}
+
+    @app.post("/progress")
+    def status():
+        return progress
+
+    @app.post("/state")
+    def state():
+        with database(path) as db:
+            data = public_profile(db)
+            usage = db.execute(
+                "SELECT attempts FROM usage WHERE day=date('now')"
+            ).fetchone()
+            ratings = dict(
+                db.execute(
+                    "SELECT kind,count(*) FROM actions WHERE active=1 AND kind IN ('worth','reject') GROUP BY kind"
+                )
+            )
+            metrics = dict(
+                db.execute("""SELECT count(*) impressions,count(distinct video) distinct_picks,
+                count(distinct creator) creators, count(distinct batch) batches
+                FROM impressions JOIN candidates ON candidates.id=video""").fetchone()
+            )
+            return dict(
+                last_actions=[
+                    dict(r)
+                    for r in db.execute("""SELECT video id,creator,title,kind,created FROM actions
+                  WHERE id IN (SELECT max(id) FROM actions WHERE active=1 GROUP BY video)
+                  ORDER BY id DESC LIMIT 50""")
+                ],
+                outcomes=[
+                    dict(r)
+                    for r in db.execute("""WITH picks AS (
+                   SELECT video,min(created) first FROM impressions GROUP BY video)
+                   SELECT kind,count(*) total FROM actions a JOIN picks p ON a.video=p.video
+                   WHERE a.active=1 AND a.kind IN ('worth','reject') AND a.created>=p.first GROUP BY kind""")
+                ],
+                graph=concepts.GRAPH.is_file(),
+                gateway=gateway.enabled(),
+                ratings=ratings,
+                metrics=metrics,
+                remaining=MAX_RUNS - (usage[0] if usage else 0),
+                catalogue=db.execute("SELECT count(*) FROM candidates").fetchone()[0],
+                stats=data["stats"],
+                sample=data.get("sample", 0),
+                total=data.get("total", 0),
+                languages=data.get("languages", {}),
+                version=data.get("version"),
+                interests=[
+                    {k: v for k, v in t.items() if k != "center"}
+                    for t in data.get("interests", [])
+                ],
+                settings=settings(db),
+                feed=available(db, True),
+                saved=[
+                    dict(r)
+                    for r in db.execute(
+                        "SELECT a.video id,a.title,a.creator,c.status,c.checked FROM actions a LEFT JOIN checks c ON a.video=c.video WHERE active=1 AND kind='save' ORDER BY a.id DESC"
+                    )
+                ],
+                blocks=[
+                    dict(r)
+                    for r in db.execute(
+                        "SELECT video id,title,creator FROM actions WHERE active=1 AND kind='block'"
+                    )
+                ],
+            )
+
+    @app.post("/import")
+    def history(file: UploadFile):
+        if not lock.acquire(False):
+            raise HTTPException(409, "An import is running.")
+        try:
+            progress.update(stage="Reading history")
+            with database(path) as db:
+                db.execute("BEGIN IMMEDIATE")
+                counts = ingest(
+                    db,
+                    file.file,
+                    lambda n: progress.update(stage=f"Read {n:,} entries"),
+                )
+                progress.update(stage="Learning interests")
+                seed(db)
+                rebuild(db, lambda stage: progress.update(stage=stage))
+                if not db.execute("SELECT 1 FROM impressions").fetchone():
+                    refresh(db)
+            return counts
+        except (
+            ValueError,
+            ijson.JSONError,
+            zipfile.BadZipFile,
+            RuntimeError,
+            EOFError,
+            OverflowError,
+        ) as error:
+            raise HTTPException(
+                400,
+                "Check the file. Choose an unencrypted Takeout ZIP or watch history JSON up to 512 MiB.",
+            ) from error
+        finally:
+            progress.update(stage="Idle")
+            lock.release()
+
+    @app.post("/catalogue")
+    def catalogue(items: list[Video] = Body(min_length=1, max_length=5000)):
+        with database(path) as db:
+            inserted = db.executemany(
+                "INSERT OR IGNORE INTO candidates VALUES(?,?,?,'independent',?,?)",
+                [(v.id, v.title, v.creator, v.seconds, v.language) for v in items],
+            )
+            if inserted.rowcount:
+                rebuild(db)
+        return {"received": len(items), "added": inserted.rowcount}
+
+    @app.post("/evaluate")
+    def evaluate():
+        with lock, database(path) as db:
+            return replay(db)
+
+    @app.post("/concepts")
+    def concepts_for(search: Search):
+        return {"terms": concepts.expand(search.topic)}
+
+    @app.post("/youtube")
+    def youtube(search: Search):
+        with lock, database(path) as db, httpx.Client(trust_env=False) as client:
+            return gateway.search(db, client, search.topic.strip())
+
+    @app.post("/discover")
+    def online(search: Search):
+        if not lock.acquire(False):
+            raise HTTPException(409, "An import or online lookup is running.")
+        try:
+            with database(path) as db:
+                if len({v["creator"].strip().casefold() for v in available(db)}) >= 15:
+                    db.execute("BEGIN IMMEDIATE")
+                    return {"added": refresh(db), "local": True}
+                try:
+                    reserve(db)
+                except ValueError as exc:
+                    raise HTTPException(429, str(exc)) from exc
+                with httpx.Client(trust_env=False) as client:
+                    result = discover(
+                        db, search, client, lambda stage: progress.update(stage=stage)
+                    )
+                if result["found"] and public_profile(db).get("version") != NEURAL:
+                    rebuild(db)
+                progress.update(stage="Ranking locally")
+                return {**result, "added": refresh(db)}
+        finally:
+            progress.update(stage="Idle")
+            lock.release()
+
+    @app.post("/check")
+    def check_saved():
+        if not lock.acquire(False):
+            raise HTTPException(409, "Another lookup is running.")
+        try:
+            with database(path) as db, httpx.Client(trust_env=False) as client:
+                ids = db.execute("""SELECT video FROM actions WHERE kind='save' AND active=1 AND video NOT IN
+                   (SELECT video FROM checks WHERE checked>datetime('now','-7 days')) ORDER BY id DESC LIMIT 10""").fetchall()
+                if not ids:
+                    return {"checked": 0}
+                try:
+                    reserve(db)
+                except ValueError as exc:
+                    raise HTTPException(429, str(exc)) from exc
+                public = Public(client, db)
+                statuses = []
+                for row in ids:
+                    info = metadata(public, row[0])
+                    if info.get("author_name") or info.get("unavailable"):
+                        statuses.append(
+                            (
+                                row[0],
+                                "available"
+                                if info.get("author_name")
+                                else "unavailable",
+                            )
+                        )
+                public.persist()
+                db.executemany(
+                    "INSERT OR REPLACE INTO checks(video,status) VALUES(?,?)", statuses
+                )
+                return {"checked": len(statuses), "issues": sorted(public.issues)}
+        finally:
+            lock.release()
+
+    @app.post("/refresh")
+    def batch():
+        with database(path) as db:
+            seed(db)
+            return {"added": refresh(db)}
+
+    @app.post("/rebuild")
+    def train():
+        with database(path) as db:
+            db.execute("BEGIN IMMEDIATE")
+            rebuild(db)
+        return {}
+
+    @app.post("/action")
+    def feedback(action: Action):
+        with database(path) as db:
+            if not record(db, action):
+                return {"changed": False}
+            if action.kind in ("worth", "more", "less", "reject", "undo"):
+                summarize(db)
+        return {"changed": True}
+
+    @app.post("/settings")
+    def preferences(values: Settings):
+        with database(path) as db:
+            db.execute(
+                "INSERT OR REPLACE INTO preferences VALUES(1,?)",
+                (values.model_dump_json(),),
+            )
+        return {}
+
+    @app.post("/export")
+    def export():
+        with database(path) as db:
+            db.execute("BEGIN")
+            return {
+                table: [dict(r) for r in db.execute(f"SELECT * FROM {table}")]
+                for table in TABLES
+            }
+
+    @app.post("/delete")
+    def delete():
+        with lock, database(path) as db:
+            for table in (*TABLES, "summary", "embeddings", "usage", "public_cache"):
+                db.execute(f"DELETE FROM {table}")
+        return {}
+
+    return app
+
+
+app = create_app(
+    Path(os.getenv("LOCALAPPDATA", Path.home() / ".local/share"))
+    / "Sift"
+    / "profile.sqlite3"
+)
