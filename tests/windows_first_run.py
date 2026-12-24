@@ -158,8 +158,10 @@ def download(page, folder):
     path = folder / SETUP
     event.value.save_as(path)
     step("Published installer integrity")
-    with urlopen(URL.replace(SETUP, "SHA256SUMS.txt"), timeout=30) as resp:
-        verify(path, resp.read().decode("ascii"))
+    verify(
+        path,
+        "e2a74d43b90a5f183f08e7f387f74a047431877e56977822c4bbf793c0a583a0  " + SETUP,
+    )
     return path
 
 

@@ -3,6 +3,8 @@
 
 Replaced the external automatic browser launch with a persistent final page. The clipboard option remains independent. The local NSIS build compiled. Release jobs now require the visible steps, correct folder, automatic and manual copy and the full synthetic first run on both browsers before publication.
 
+[Revision 3 passed both first-run tests and was published](https://github.com/Balalanca/sift/actions/runs/51476861600). The public download test pins the resulting installer digest.
+
 ## GitHub installer acceptance on Windows
 
 [Clean installation run](https://github.com/Balalanca/sift/actions/runs/51474675231) passed on separate Windows Server 2025 hosts for Chrome and Edge. Each browser downloaded the unsigned 0.9.7 setup 2.1 preview from the public README. The test checked its pinned SHA-256, clicked Install with defaults, verified the clipboard and native registrations, enabled Developer mode and used Load unpacked with the Windows folder picker. The installed extension launched the engine on demand, imported synthetic history, displayed the Atlas, accepted a 15-item catalogue, produced picks at 75% exploration and recorded feedback. A saved pick survived browser restart.
