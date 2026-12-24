@@ -20,11 +20,14 @@ BrandingText "Sift • Less noise. Better discoveries."
 !include "nsDialogs.nsh"
 !include "WinMessages.nsh"
 AutoCloseWindow true
-Var SetupGuide
+Var CopyOption
 Var StartChoice
-Var OpenGuide
+Var CopyOnInstall
 Page custom SetupPage SaveSetup
 !insertmacro MUI_PAGE_INSTFILES
+!ifndef SIFT_TEST_DIR
+Page custom GuidePage
+!endif
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
@@ -64,9 +67,9 @@ Function SetupPage
  ${EndIf}
  ${NSD_CreateLabel} 0 0 100% 30u "Sift installs the extension files and a local app for this Windows account. Finish adding the extension in your browser after installation."
  Pop $0
- ${NSD_CreateCheckbox} 0 38u 100% 15u "Open setup instructions and copy the extension folder path"
- Pop $SetupGuide
- ${NSD_Check} $SetupGuide
+ ${NSD_CreateCheckbox} 0 38u 100% 15u "Copy the extension folder path to my clipboard"
+ Pop $CopyOption
+ ${NSD_Check} $CopyOption
  ${NSD_CreateCheckbox} 0 59u 100% 15u "Start Sift when I sign in"
  Pop $StartChoice
 !ifndef SIFT_TEST_DIR
@@ -82,7 +85,7 @@ Function SetupPage
 FunctionEnd
 
 Function SaveSetup
- ${NSD_GetState} $SetupGuide $OpenGuide
+ ${NSD_GetState} $CopyOption $CopyOnInstall
 !ifndef SIFT_TEST_DIR
  ${NSD_GetState} $StartChoice $0
  ${If} $0 == ${BST_CHECKED}
@@ -105,16 +108,41 @@ Function CopyFolderPath
    ${EndIf}
 FunctionEnd
 
-Function .onInstSuccess
- IfSilent done
- ${If} $OpenGuide == ${BST_CHECKED}
-   Call CopyFolderPath
-   ClearErrors
-   ExecShell "open" "$INSTDIR\Setup.html"
-   IfErrors 0 done
-   MessageBox MB_OK "Open Sift Setup from the Start menu, or open $INSTDIR\Setup.html in Chrome or Edge."
+Function CopyAgain
+ Pop $0
+ Call CopyFolderPath
+FunctionEnd
+
+Function GuidePage
+ !insertmacro MUI_HEADER_TEXT "Finish setup in your browser" "Sift is installed. Add the extension to Chrome or Edge."
+ nsDialogs::Create 1018
+ Pop $0
+ ${If} $0 == error
+   MessageBox MB_OK "Open Sift Setup from the Start menu for instructions."
+   Abort
  ${EndIf}
- done:
+ ${NSD_CreateLabel} 0 0 100% 21u "1. Open the browser menu and choose Extensions > Manage extensions."
+ Pop $0
+ ${NSD_CreateLabel} 0 23u 100% 14u "2. Turn on Developer mode and choose Load unpacked."
+ Pop $0
+ ${NSD_CreateLabel} 0 41u 100% 14u "3. Paste this path in the Folder box and choose Select Folder."
+ Pop $0
+ ${NSD_CreateText} 0 58u 73% 15u "$INSTDIR\extension"
+ Pop $0
+ SendMessage $0 ${EM_SETREADONLY} 1 0
+ ${NSD_CreateButton} 75% 57u 25% 17u "Copy path"
+ Pop $0
+ ${NSD_OnClick} $0 CopyAgain
+ ${NSD_CreateLabel} 0 82u 100% 17u "4. Open Sift from the Extensions menu. Pin it for easy access."
+ Pop $0
+ ${NSD_CreateLabel} 0 105u 100% 15u "Already added Sift? Reload it and refresh your YouTube tabs."
+ Pop $0
+ ${NSD_CreateLabel} 0 124u 100% 14u "To see these steps again, open Sift Setup from the Start menu."
+ Pop $0
+ ${If} $CopyOnInstall == ${BST_CHECKED}
+   Call CopyFolderPath
+ ${EndIf}
+ nsDialogs::Show
 FunctionEnd
 !endif
 

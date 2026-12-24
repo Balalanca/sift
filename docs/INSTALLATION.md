@@ -2,7 +2,7 @@
 
 This unsigned test build includes the local engine, the multilingual model and a Manifest V3 extension. Use only a trusted build. There is no public store release.
 
-1. [Download the Windows installer](https://github.com/Balalanca/sift/releases/download/v0.9.7-setup.2.1-preview/Sift-0.9.7-Setup.exe) and select **Install**. Leave the setup guide checked to copy the extension folder path to your clipboard and open instructions. Start at sign-in is optional.
+1. [Download the Windows installer](https://github.com/Balalanca/sift/releases/download/v0.9.7-setup.3-preview/Sift-0.9.7-Setup.exe) and select **Install**. The instructions stay on the final screen until you close it. Setup copies the extension folder path by default. Use **Copy path** to copy it again. Start at sign-in is optional.
 2. In Chrome or Edge, open **Menu → Extensions → Manage extensions**. Enable **Developer mode** and select **Load unpacked**. Paste with **Ctrl + V** in the Folder box and choose **Select Folder**. If the path was overwritten, use **Copy path** on the guide. Open **Sift Setup** from the Windows Start menu to return to it.
 3. Allow Sift to communicate with its local app. Pin Sift from the Extensions menu. Repeat step 2 for a second browser. The installed app starts invisibly when needed. No launcher window is required.
 

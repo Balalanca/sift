@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['extension/public/manifest.json', 'packaging/windows/**', '.github/workflows/preview.yml']
-    tags: ['v0.9.7-setup.2.1-preview']
+    tags: ['v0.9.7-setup.3-preview']
 permissions:
   contents: read
 jobs:
@@ -51,9 +51,32 @@ jobs:
             artifacts/SHA256SUMS.txt
             artifacts/RELEASE_NOTES.md
             artifacts/INSTALLATION.md
-  prerelease:
-    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.9.7-setup.2.1-preview'
+  first-run:
     needs: preview
+    runs-on: windows-2025
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, msedge]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: sift-windows-preview
+          path: assets
+      - run: python -m pip install playwright==1.56.0 pywinauto==0.6.9 psutil==7.0.0
+      - run: python -u tests/windows_first_run.py ${{ matrix.browser }}
+        env:
+          SIFT_CANDIDATE: '1'
+  prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/tags/v0.9.7-setup.3-preview'
+    needs: [preview, first-run]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -68,5 +91,5 @@ jobs:
         run: |
           sha256sum --strict -c SHA256SUMS.txt
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Sift 0.9.7 · Guided Windows setup (unsigned)" --notes-file RELEASE_NOTES.md \
+            --title "Sift 0.9.7 · Built-in Windows guide (unsigned)" --notes-file RELEASE_NOTES.md \
             Sift-0.9.7-Setup.exe Sift-0.9.7.zip Sift-0.9.7-extension.zip SHA256SUMS.txt INSTALLATION.md RELEASE_NOTES.md

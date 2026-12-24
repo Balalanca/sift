@@ -5,9 +5,9 @@ Sift helps you choose what to watch on YouTube. Start with familiar channels, tr
 
 ## Install on Windows 11 x64
 
-[Download Sift for Chrome and Edge](https://github.com/Balalanca/sift/releases/download/v0.9.7-setup.2.1-preview/Sift-0.9.7-Setup.exe) · [Installation and troubleshooting](docs/INSTALLATION.md) · [Privacy](docs/PRIVACY.md)
+[Download Sift for Chrome and Edge](https://github.com/Balalanca/sift/releases/download/v0.9.7-setup.3-preview/Sift-0.9.7-Setup.exe) · [Installation and troubleshooting](docs/INSTALLATION.md) · [Privacy](docs/PRIVACY.md)
 
-1. Run the [Windows installer](https://github.com/Balalanca/sift/releases/download/v0.9.7-setup.2.1-preview/Sift-0.9.7-Setup.exe) and click **Install**. It copies the folder path and opens a local guide by default. This [preview](https://github.com/Balalanca/sift/releases/tag/v0.9.7-setup.2.1-preview) is unsigned. Only install it if you trust the source.
+1. Run the [Windows installer](https://github.com/Balalanca/sift/releases/download/v0.9.7-setup.3-preview/Sift-0.9.7-Setup.exe) and click **Install**. The installer shows the next steps and copies the folder path by default. Keep it open while you add Sift. This [preview](https://github.com/Balalanca/sift/releases/tag/v0.9.7-setup.3-preview) is unsigned. Only install it if you trust the source.
 2. In Chrome or Edge choose **Menu → Extensions → Manage extensions**. Enable **Developer mode**, click **Load unpacked**, paste the path with **Ctrl + V** and choose **Select Folder**.
 3. Open Sift, try the starter collection or import your YouTube watch history. Choose automatic refills or import a local video list. Rate videos with **For me** or **Not for me**. Chrome and Edge share your local profile on this Windows account.
 
@@ -48,4 +48,4 @@ flowchart LR
 
 [Chronological evaluation](docs/EVALUATION.md) on 358 eligible MovieLens profiles found no clear gain in ranking quality from adding time decay. This independent movie benchmark does not measure video satisfaction. Use the [local comparison guide](docs/COMPARISON.md) to evaluate actual discoveries without sharing history.
 
-[Windows release notes](docs/RELEASE_NOTES.md) · [Unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.9.7-setup.2.1-preview)
+[Windows release notes](docs/RELEASE_NOTES.md) · [Unsigned Windows prerelease](https://github.com/Balalanca/sift/releases/tag/v0.9.7-setup.3-preview)

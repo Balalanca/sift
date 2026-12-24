@@ -1,4 +1,14 @@
 # Development log
+## Installer revision 3
+
+Replaced the external automatic browser launch with a persistent final page. The clipboard option remains independent. The local NSIS build compiled. Release jobs now require the visible steps, correct folder, automatic and manual copy and the full synthetic first run on both browsers before publication.
+
+## GitHub installer acceptance on Windows
+
+[Clean installation run](https://github.com/Balalanca/sift/actions/runs/51474675231) passed on separate Windows Server 2025 hosts for Chrome and Edge. Each browser downloaded the unsigned 0.9.7 setup 2.1 preview from the public README. The test checked its pinned SHA-256, clicked Install with defaults, verified the clipboard and native registrations, enabled Developer mode and used Load unpacked with the Windows folder picker. The installed extension launched the engine on demand, imported synthetic history, displayed the Atlas, accepted a 15-item catalogue, produced picks at 75% exploration and recorded feedback. A saved pick survived browser restart.
+
+The automatic guide appeared on the Chrome host. The Edge host did not show its title within 15 seconds. A [repeat run](https://github.com/Balalanca/sift/actions/runs/51475365802) passed both browser journeys but neither host showed the guide title within 20 seconds. This check cannot distinguish a background tab from a failed launch. The installed guide opened directly on all four hosts. Added the Start menu fallback to the local README. The test opens the extensions manager and installed popup by address. It does not cover toolbar menu placement, consumer Windows 11 reputation prompts or live YouTube results. The disposable machines use fresh profiles and synthetic fixtures.
+
 ## 0.9.7 guided installer revision 2
 
 The installer now offers one Install screen and opens a local guide with a copyable folder path. Chrome and Edge still require Load unpacked. In isolated launches both browsers opened a new tab instead of the internal extensions address. The guide gives menu directions and a manual fallback. This revision keeps the existing app and browser identity. No engine update is needed for current 0.9.7 users.

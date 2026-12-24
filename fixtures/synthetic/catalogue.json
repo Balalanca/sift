@@ -1,0 +1,92 @@
+[
+  {
+    "id": "example0000",
+    "title": "Pottery glazing",
+    "creator": "Example 0",
+    "language": "en"
+  },
+  {
+    "id": "example0001",
+    "title": "Jazz improvisation",
+    "creator": "Example 1",
+    "language": "en"
+  },
+  {
+    "id": "example0002",
+    "title": "Medieval castles",
+    "creator": "Example 2",
+    "language": "en"
+  },
+  {
+    "id": "example0003",
+    "title": "How dolphins swim",
+    "creator": "Example 3",
+    "language": "en"
+  },
+  {
+    "id": "example0004",
+    "title": "Atmospheric optics",
+    "creator": "Example 4",
+    "language": "en"
+  },
+  {
+    "id": "example0005",
+    "title": "Bread recipes",
+    "creator": "Example 5",
+    "language": "en"
+  },
+  {
+    "id": "example0006",
+    "title": "The space race",
+    "creator": "Example 6",
+    "language": "en"
+  },
+  {
+    "id": "example0007",
+    "title": "Ancient Roman roads",
+    "creator": "Example 7",
+    "language": "en"
+  },
+  {
+    "id": "example0008",
+    "title": "Violin tuning",
+    "creator": "Example 8",
+    "language": "en"
+  },
+  {
+    "id": "example0009",
+    "title": "Solar panels",
+    "creator": "Example 9",
+    "language": "en"
+  },
+  {
+    "id": "example0010",
+    "title": "Knitting socks",
+    "creator": "Example 10",
+    "language": "en"
+  },
+  {
+    "id": "example0011",
+    "title": "Folding paper cranes",
+    "creator": "Example 11",
+    "language": "en"
+  },
+  {
+    "id": "example0012",
+    "title": "Car repairs",
+    "creator": "Example 12",
+    "language": "en"
+  },
+  {
+    "id": "example0013",
+    "title": "Garden design",
+    "creator": "Example 13",
+    "language": "en"
+  },
+  {
+    "id": "example0014",
+    "title": "Learning Spanish",
+    "creator": "Example 14",
+    "language": "en"
+  }
+]
