@@ -223,6 +223,23 @@ def exercise(page):
     return page.locator("article a").first.get_attribute("href")
 
 
+def guide_visible():
+    import win32gui
+
+    found = False
+
+    def inspect_window(hwnd, _):
+        nonlocal found
+        if win32gui.IsWindowVisible(
+            hwnd
+        ) and "Finish setting up Sift" in win32gui.GetWindowText(hwnd):
+            found = True
+        return True
+
+    win32gui.EnumWindows(inspect_window, None)
+    return found
+
+
 def test(pw, folder):
     assert not APP.exists() and not DATA.exists() and not listening()
     user = folder / "browser"
@@ -232,15 +249,8 @@ def test(pw, folder):
     print(page.evaluate("navigator.userAgent"))
     install(download(page, folder))
     step("Automatic guide launch")
-    desktop = Desktop(backend="win32")
     try:
-        until(
-            lambda: any(
-                "Finish setting up Sift" in w.window_text()
-                for w in desktop.windows(visible_only=True)
-            ),
-            15,
-        )
+        until(guide_visible, 20)
         print(f"::notice title={CHANNEL}::Setup guide opened automatically")
     except TimeoutError:
         print(f"::warning title={CHANNEL}::Automatic guide window not observed")
