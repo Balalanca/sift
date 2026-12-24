@@ -141,7 +141,7 @@ def add_extension(page):
                 "checkbox", name=re.compile("developer mode", re.IGNORECASE)
             )
         )
-        .or_(page.locator("#devMode"))
+        .or_(page.locator("#devMode, #dev-switch"))
         .first
     )
     dev.wait_for(timeout=15000)
@@ -150,9 +150,11 @@ def add_extension(page):
     ):
         dev.click()
     step("Load unpacked")
-    load = page.get_by_role(
-        "button", name=re.compile("Load unpacked", re.IGNORECASE)
-    ).first
+    load = (
+        page.get_by_role("button", name=re.compile("Load unpacked", re.IGNORECASE))
+        .or_(page.get_by_text("Load unpacked", exact=True))
+        .first
+    )
     load.click(timeout=15000)
     step("Select extension directory")
     desk = Desktop(backend="win32")
@@ -208,12 +210,16 @@ def exercise(page):
     page.get_by_text("Discover", exact=True).click()
     page.get_by_text("Try 75% exploration", exact=True).click()
     page.get_by_text("Updated for 75% exploration.", exact=True).wait_for(timeout=60000)
-    step("Rate and save")
+    step("Rate recommendation")
     page.get_by_text("For me", exact=True).first.click()
-    page.get_by_text("Rated For me", exact=True).first.wait_for()
+    page.locator("#notice").filter(has_text="Rated For me").wait_for()
+    page.locator('article button[aria-pressed="true"]').first.wait_for()
+    step("Save recommendation")
     page.get_by_text("Save", exact=True).first.click()
     page.get_by_text("Remove", exact=True).first.wait_for()
+    page.locator("body:not(.starting) article").first.wait_for(timeout=35000)
     page.get_by_text("Watchlist", exact=True).click()
+    page.get_by_label("Filter saved videos").wait_for()
     return page.locator("article a").first.get_attribute("href")
 
 
@@ -225,6 +231,19 @@ def test(pw, folder):
     page = ctx.pages[0]
     print(page.evaluate("navigator.userAgent"))
     install(download(page, folder))
+    step("Automatic guide launch")
+    desktop = Desktop(backend="win32")
+    try:
+        until(
+            lambda: any(
+                "Finish setting up Sift" in w.window_text()
+                for w in desktop.windows(visible_only=True)
+            ),
+            15,
+        )
+        print(f"::notice title={CHANNEL}::Setup guide opened automatically")
+    except TimeoutError:
+        print(f"::warning title={CHANNEL}::Automatic guide window not observed")
     add_extension(page)
     page.route("https://**/*", lambda route: route.abort())
     first = exercise(page)
@@ -235,7 +254,9 @@ def test(pw, folder):
     page = ctx.pages[0]
     page.route("https://**/*", lambda route: route.abort())
     page.goto(popup)
+    page.locator("body:not(.starting) article").first.wait_for(timeout=35000)
     page.get_by_text("Watchlist", exact=True).click()
+    page.get_by_label("Filter saved videos").wait_for()
     assert page.locator("article a").first.get_attribute("href") == first
     ctx.close()
     step("Completed")
